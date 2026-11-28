@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nome in Codice — Edizione Laurea</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -12,9 +13,10 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --red: #dc2626;
-      --red-dark: #991b1b;
+      --red-soft: rgba(220, 38, 38, 0.18);
       --blue: #2563eb;
-      --blue-dark: #1e40af;
+      --blue-soft: rgba(37, 99, 235, 0.18);
+      --green: #16a34a;
       --neutral: #d6c7a9;
       --neutral-text: #3f3626;
       --assassin: #111827;
@@ -33,7 +35,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 12px;
+      padding: 14px;
     }
 
     .container {
@@ -41,10 +43,322 @@
       max-width: 1040px;
       display: flex;
       flex-direction: column;
+      gap: 14px;
+    }
+
+    .hidden { display: none !important; }
+
+    .panel {
+      background: var(--surface);
+      padding: 18px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    h1, h2, h3 { font-weight: 800; }
+
+    button {
+      background: var(--surface-light);
+      color: var(--text);
+      border: none;
+      padding: 9px 14px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s, background 0.15s;
+    }
+    button:hover:not(:disabled) { opacity: 0.92; }
+    button:active:not(:disabled) { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    button.primary { background: var(--accent); color: #111827; }
+    button.success { background: var(--green); color: #fff; }
+    button.spymaster-active { background: #7c3aed; color: #fff; }
+
+    input[type="text"], select {
+      background: var(--bg);
+      border: 2px solid var(--surface-light);
+      color: var(--text);
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.15s;
+      width: 100%;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--accent); }
+    input[type="text"]:disabled, select:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .field-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 5px;
+      display: block;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg);
+      padding: 9px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--surface-light);
+      cursor: pointer;
+      font-size: 0.88rem;
+      user-select: none;
+    }
+    .check-row input { width: 17px; height: 17px; accent-color: var(--accent); flex-shrink: 0; }
+
+    /* ===== 1. SCHERMATA INIZIALE ===== */
+    .start-card {
+      max-width: 680px;
+      width: 100%;
+      margin: 16px auto 0;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .start-header {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .start-header p { color: var(--muted); font-size: 0.92rem; }
+
+    .settings-box {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--surface-light);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
       gap: 12px;
     }
 
-    /* Header & Controls */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 560px) {
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+
+    .join-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+    .join-row input {
+      width: 160px;
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .divider::before, .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--surface-light);
+    }
+
+    /* ===== 2. LOBBY ===== */
+    .lobby-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .room-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg);
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-light);
+      font-weight: 800;
+      letter-spacing: 1.5px;
+    }
+
+    .settings-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.6);
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-light);
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .settings-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .settings-chip {
+      background: var(--surface);
+      color: var(--text);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 760px) {
+      .lobby-grid { grid-template-columns: 1fr; }
+    }
+
+    .profile-box {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .team-picker {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .team-choice {
+      padding: 12px;
+      border-radius: 10px;
+      border: 2px solid var(--surface-light);
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .team-choice.selected-red {
+      background: var(--red-soft);
+      border-color: var(--red);
+      color: #fca5a5;
+    }
+    .team-choice.selected-blue {
+      background: var(--blue-soft);
+      border-color: var(--blue);
+      color: #93c5fd;
+    }
+
+    .ready-btn {
+      padding: 13px;
+      font-size: 1rem;
+      border-radius: 10px;
+      width: 100%;
+    }
+    .ready-btn.is-ready {
+      background: #14532d;
+      border: 2px solid #22c55e;
+      color: #bbf7d0;
+    }
+
+    .teams-preview {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 500px) {
+      .teams-preview { grid-template-columns: 1fr; }
+    }
+
+    .team-col {
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 12px;
+      border-top: 4px solid var(--surface-light);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 150px;
+    }
+    .team-col.red { border-top-color: var(--red); }
+    .team-col.blue { border-top-color: var(--blue); }
+
+    .team-col-title {
+      font-size: 0.88rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+    }
+    .team-col.red .team-col-title { color: #fca5a5; }
+    .team-col.blue .team-col-title { color: #93c5fd; }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: var(--surface);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .player-status {
+      font-size: 0.74rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .player-status.ready { background: rgba(22, 163, 74, 0.25); color: #86efac; }
+    .player-status.waiting { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+
+    .lobby-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .countdown-banner {
+      background: rgba(22, 163, 74, 0.2);
+      border: 2px solid #22c55e;
+      color: #bbf7d0;
+      padding: 12px 16px;
+      border-radius: 12px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+    }
+
+    /* ===== 3. PARTITA ===== */
     header {
       background: var(--surface);
       padding: 12px 16px;
@@ -57,54 +371,9 @@
       border: 1px solid rgba(255,255,255,0.08);
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 800;
-      font-size: 1.15rem;
-      letter-spacing: 0.5px;
-    }
+    .brand { font-weight: 800; font-size: 1.1rem; }
+    .controls-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-    .controls-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    input[type="text"] {
-      background: var(--bg);
-      border: 1px solid var(--surface-light);
-      color: var(--text);
-      padding: 7px 10px;
-      border-radius: 8px;
-      font-weight: 700;
-      text-transform: uppercase;
-      width: 115px;
-      text-align: center;
-      letter-spacing: 1px;
-    }
-
-    button {
-      background: var(--surface-light);
-      color: var(--text);
-      border: none;
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-weight: 600;
-      font-size: 0.88rem;
-      cursor: pointer;
-      transition: transform 0.1s, opacity 0.15s, background 0.15s;
-    }
-
-    button:hover { opacity: 0.9; }
-    button:active { transform: scale(0.97); }
-    button.primary { background: var(--accent); color: #111827; }
-    button.spymaster-active { background: #7c3aed; color: #fff; }
-    button.danger { background: var(--red); }
-
-    /* Status & Timer Bar */
     .status-bar {
       background: var(--surface);
       padding: 10px 16px;
@@ -117,44 +386,28 @@
       border: 1px solid rgba(255,255,255,0.08);
     }
 
-    .scoreboard {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
+    .scoreboard { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
     .score-pill {
-      display: flex;
-      align-items: center;
-      gap: 8px;
       padding: 6px 12px;
       border-radius: 999px;
       font-weight: 800;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
     }
-
-    .score-pill.red { background: rgba(220, 38, 38, 0.2); border: 2px solid var(--red); color: #fca5a5; }
-    .score-pill.blue { background: rgba(37, 99, 235, 0.2); border: 2px solid var(--blue); color: #93c5fd; }
+    .score-pill.red { background: var(--red-soft); border: 2px solid var(--red); color: #fca5a5; }
+    .score-pill.blue { background: var(--blue-soft); border: 2px solid var(--blue); color: #93c5fd; }
 
     .turn-indicator {
       font-weight: 700;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
     }
-
-    .turn-dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      display: inline-block;
-    }
+    .turn-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
     .turn-dot.red { background: var(--red); box-shadow: 0 0 10px var(--red); }
     .turn-dot.blue { background: var(--blue); box-shadow: 0 0 10px var(--blue); }
 
-    /* Timer */
     .timer-box {
       display: flex;
       align-items: center;
@@ -164,46 +417,38 @@
       border-radius: 10px;
       border: 1px solid var(--surface-light);
     }
-
+    .timer-box select {
+      width: auto;
+      padding: 4px 6px;
+      font-size: 0.82rem;
+      border-width: 1px;
+    }
     .timer-display {
       font-variant-numeric: tabular-nums;
       font-weight: 800;
-      font-size: 1.05rem;
+      font-size: 1.02rem;
       min-width: 48px;
       text-align: center;
     }
-
     .timer-display.warning { color: #f87171; animation: pulse 0.8s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.4; }
-    }
-
-    select {
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--surface-light);
-      border-radius: 6px;
-      padding: 4px 6px;
-      font-size: 0.82rem;
-    }
-
-    /* Banners */
     .banner {
       padding: 12px 16px;
       border-radius: 10px;
       font-weight: 700;
-      text-align: center;
       display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
     }
-
-    .banner.show { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .banner.show { display: flex; }
     .banner.info { background: rgba(245, 158, 11, 0.15); border: 1px solid var(--accent); color: #fde68a; font-size: 0.88rem; }
-    .banner.win-red { background: var(--red); color: #fff; font-size: 1.1rem; }
-    .banner.win-blue { background: var(--blue); color: #fff; font-size: 1.1rem; }
+    .banner.error { background: rgba(220, 38, 38, 0.2); border: 1px solid var(--red); color: #fecaca; font-size: 0.9rem; }
+    .banner.win-red { background: var(--red); color: #fff; font-size: 1.08rem; }
+    .banner.win-blue { background: var(--blue); color: #fff; font-size: 1.08rem; }
 
-    /* 5x5 Board */
     .board {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -223,7 +468,7 @@
       text-align: center;
       padding: 8px;
       font-weight: 800;
-      font-size: clamp(0.72rem, 1.8vw, 1.15rem);
+      font-size: clamp(0.7rem, 1.7vw, 1.1rem);
       text-transform: uppercase;
       letter-spacing: 0.4px;
       cursor: pointer;
@@ -236,28 +481,14 @@
       overflow-wrap: anywhere;
       line-height: 1.15;
     }
-
     .card:hover { transform: translateY(-2px); }
     .card:active { transform: translateY(1px); }
 
-    /* Revealed states (Tabellone) */
     .card.revealed.red { background: var(--red); color: #fff; border-color: #fca5a5; }
     .card.revealed.blue { background: var(--blue); color: #fff; border-color: #93c5fd; }
     .card.revealed.neutral { background: var(--neutral); color: var(--neutral-text); border-color: #a8997c; }
     .card.revealed.assassin { background: var(--assassin); color: #fff; border-color: #ef4444; }
-    .card.revealed.assassin::after {
-      content: "💀";
-      position: absolute;
-      top: 4px;
-      right: 6px;
-      font-size: 0.85rem;
-    }
-
-    /* Spymaster view */
-    .board.spymaster .card.red { background: var(--red); color: #fff; }
-    .board.spymaster .card.blue { background: var(--blue); color: #fff; }
-    .board.spymaster .card.neutral { background: var(--neutral); color: var(--neutral-text); }
-    .board.spymaster .card.assassin { background: var(--assassin); color: #fff; border-color: #ef4444; }
+    .card.revealed.assassin::after,
     .board.spymaster .card.assassin::after {
       content: "💀";
       position: absolute;
@@ -266,85 +497,355 @@
       font-size: 0.85rem;
     }
 
-    /* In Spymaster view, tapping a card dims it to track guessed words */
-    .board.spymaster .card.marked {
-      opacity: 0.35;
-      text-decoration: line-through;
+    .board.spymaster .card.red { background: var(--red); color: #fff; }
+    .board.spymaster .card.blue { background: var(--blue); color: #fff; }
+    .board.spymaster .card.neutral { background: var(--neutral); color: var(--neutral-text); }
+    .board.spymaster .card.assassin { background: var(--assassin); color: #fff; border-color: #ef4444; }
+    .board.spymaster .card.revealed { opacity: 0.35; text-decoration: line-through; }
+
+    .muted-note { color: var(--muted); font-size: 0.84rem; }
+
+    /* Modal modifica impostazioni in Lobby */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--surface-light);
+      border-radius: 14px;
+      padding: 18px;
+      max-width: 560px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 90vh;
+      overflow-y: auto;
     }
 
-    .footer-note {
-      text-align: center;
-      color: var(--muted);
-      font-size: 0.82rem;
-      margin-top: 4px;
-    }
-
-    /* Mobile tweaks to preserve 5x5 layout cleanly */
     @media (max-width: 640px) {
       body { padding: 8px; }
       .board { gap: 5px; }
       .card {
         aspect-ratio: auto;
-        min-height: 62px;
+        min-height: 60px;
         padding: 4px;
-        font-size: 0.68rem;
+        font-size: 0.66rem;
         border-radius: 7px;
         border-width: 2px;
       }
-      header, .status-bar { padding: 10px; }
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <header>
-      <div class="brand">🎓 NOME IN CODICE</div>
-      <div class="controls-row">
-        <input type="text" id="seedInput" maxlength="10" placeholder="CODICE" title="Codice partita condiviso" />
-        <button id="loadSeedBtn">Carica</button>
-        <button id="newGameBtn" class="primary">Nuova Partita</button>
-        <button id="copyLinkBtn">Copia Link</button>
-        <button id="modeBtn">Vista: Tabellone</button>
+    <div id="globalBanner" class="banner"></div>
+
+    <!-- ===== 1. SCHERMATA INIZIALE (IMPOSTAZIONI + CREA / ENTRA) ===== -->
+    <section id="startScreen" class="panel start-card">
+      <div class="start-header">
+        <h1>🎓 Nome in Codice</h1>
+        <p>Configura le impostazioni della partita e crea la stanza, oppure entra con un codice esistente.</p>
       </div>
-    </header>
 
-    <div id="infoBanner" class="banner info"></div>
-    <div id="winBanner" class="banner"></div>
+      <div class="settings-box">
+        <h3 style="font-size: 0.98rem;">⚙️ Impostazioni della partita</h3>
 
-    <div class="status-bar">
-      <div class="scoreboard">
-        <div class="score-pill red">ROSSI: <span id="redLeft">0</span></div>
-        <div class="score-pill blue">BLU: <span id="blueLeft">0</span></div>
-        <div class="turn-indicator">
-          <span id="turnDot" class="turn-dot red"></span>
-          <span id="turnText">Turno Rossi</span>
+        <div>
+          <label class="field-label" for="cfgTitle">Titolo della festa / partita</label>
+          <input type="text" id="cfgTitle" maxlength="32" value="Nome in Codice — Laurea" />
         </div>
-        <button id="passTurnBtn">Passa Turno</button>
-        <button id="undoBtn" title="Annulla l'ultima carta scoperta">Annulla</button>
+
+        <div class="settings-grid">
+          <div>
+            <label class="field-label" for="cfgGrid">Dimensione Griglia</label>
+            <select id="cfgGrid">
+              <option value="4x4">4×4 — Veloce (16 parole)</option>
+              <option value="5x5" selected>5×5 — Classica (25 parole)</option>
+              <option value="6x5">6×5 — Estesa (30 parole)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="field-label" for="cfgAssassins">Numero di Assassini 💀</label>
+            <select id="cfgAssassins">
+              <option value="0">0 (Nessun assassino)</option>
+              <option value="1" selected>1 (Classico)</option>
+              <option value="2">2 (Difficile)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="field-label" for="cfgStartTeam">Squadra che inizia</label>
+            <select id="cfgStartTeam">
+              <option value="random" selected>Casuale</option>
+              <option value="red">Sempre Rossa</option>
+              <option value="blue">Sempre Blu</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="field-label" for="cfgTimer">Timer per turno</label>
+            <select id="cfgTimer">
+              <option value="0">Disattivato</option>
+              <option value="60">1:00</option>
+              <option value="90" selected>1:30</option>
+              <option value="120">2:00</option>
+              <option value="180">3:00</option>
+              <option value="300">5:00</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="field-label" for="cfgMinPlayers">Minimo giocatori per partire</label>
+            <select id="cfgMinPlayers">
+              <option value="1">1 (Modalità test)</option>
+              <option value="2" selected>2 giocatori</option>
+              <option value="4">4 giocatori (2 vs 2)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="field-label" for="cfgCountdown">Conto alla rovescia avvio</label>
+            <select id="cfgCountdown">
+              <option value="3" selected>3 secondi</option>
+              <option value="5">5 secondi</option>
+              <option value="0">Immediato</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="cfgNoRepeats" checked />
+          <span><strong>Non ripetere parole già uscite</strong> nelle partite successive della stessa stanza</span>
+        </label>
+
+        <label class="check-row">
+          <input type="checkbox" id="cfgAutoTimer" />
+          <span><strong>Avvia il timer automaticamente</strong> all'inizio di ogni turno</span>
+        </label>
       </div>
 
-      <div class="timer-box">
-        <select id="timerSelect" aria-label="Durata timer">
-          <option value="60">1:00</option>
-          <option value="90" selected>1:30</option>
-          <option value="120">2:00</option>
-          <option value="180">3:00</option>
-        </select>
-        <span id="timerDisplay" class="timer-display">01:30</span>
-        <button id="timerToggleBtn">Avvia</button>
-        <button id="timerResetBtn">Reset</button>
+      <button id="createRoomBtn" class="primary" style="padding: 13px; font-size: 1rem;">
+        Crea Stanza con queste Impostazioni
+      </button>
+
+      <div class="divider">OPPURE ENTRA IN UNA STANZA GIÀ APERTA</div>
+
+      <div class="join-row">
+        <input type="text" id="joinCodeInput" maxlength="8" placeholder="CODICE" />
+        <button id="joinRoomBtn">Entra</button>
+      </div>
+      <p id="connectStatus" class="muted-note" style="text-align: center;"></p>
+    </section>
+
+    <!-- ===== 2. LOBBY / PAGINA DI BENVENUTO ===== -->
+    <section id="lobbyScreen" class="hidden" style="display: flex; flex-direction: column; gap: 14px;">
+      <div class="panel lobby-header">
+        <div>
+          <h2 id="lobbyTitle" style="font-size: 1.2rem;">🎓 Benvenuti!</h2>
+          <p class="muted-note" id="roleBadge">Connesso</p>
+        </div>
+        <div class="controls-row">
+          <div class="room-badge">STANZA: <span id="lobbyRoomCode">-----</span></div>
+          <button id="copyInviteBtn" class="primary">Copia Link Invito</button>
+        </div>
+      </div>
+
+      <!-- Riepilogo impostazioni attive -->
+      <div class="settings-summary">
+        <div class="settings-chips" id="lobbySettingsChips"></div>
+        <button id="editSettingsBtn" class="hidden" style="padding: 6px 10px; font-size: 0.8rem;">⚙️ Modifica Impostazioni</button>
+      </div>
+
+      <div id="countdownBanner" class="countdown-banner hidden"></div>
+
+      <div class="lobby-grid">
+        <div class="panel profile-box">
+          <h3>Il tuo profilo</h3>
+
+          <div>
+            <label class="field-label" for="nicknameInput">Nickname</label>
+            <input type="text" id="nicknameInput" maxlength="18" placeholder="Scrivi il tuo nome..." />
+          </div>
+
+          <div>
+            <span class="field-label">Scegli la tua squadra</span>
+            <div class="team-picker">
+              <button type="button" id="pickRedBtn" class="team-choice">🔴 Squadra Rossa</button>
+              <button type="button" id="pickBlueBtn" class="team-choice">🔵 Squadra Blu</button>
+            </div>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" id="spyCheckbox" style="accent-color: #7c3aed;" />
+            <span>Gioco come <strong>Capo Squadra</strong> (vedrò i colori segreti)</span>
+          </label>
+
+          <button id="readyBtn" class="success ready-btn">Sono pronto</button>
+          <p class="muted-note" style="text-align: center;">
+            Ripremi il tasto in qualsiasi momento per annullare lo stato "pronto" e modificare nome o squadra.
+          </p>
+        </div>
+
+        <div class="panel" style="display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <h3>Partecipanti (<span id="playerCount">0</span>)</h3>
+            <button id="shuffleTeamsBtn">🎲 Rimescola Squadre</button>
+          </div>
+
+          <div class="teams-preview">
+            <div class="team-col red">
+              <div class="team-col-title">
+                <span>Squadra Rossa</span>
+                <span id="redCount">0</span>
+              </div>
+              <div id="redPlayersList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+            </div>
+
+            <div class="team-col blue">
+              <div class="team-col-title">
+                <span>Squadra Blu</span>
+                <span id="blueCount">0</span>
+              </div>
+              <div id="bluePlayersList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+            </div>
+          </div>
+
+          <div class="lobby-footer">
+            <strong id="readyCounterText">Pronti: 0 / 0</strong>
+            <span class="muted-note" id="startHint"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 3. SCHERMATA PARTITA ===== -->
+    <section id="gameScreen" class="hidden" style="display: flex; flex-direction: column; gap: 12px;">
+      <header>
+        <div class="brand">🎓 <span id="gameTitleText">NOME IN CODICE</span> <span class="muted-note" id="gameRoomTag"></span></div>
+        <div class="controls-row">
+          <button id="modeBtn">Vista: Tabellone</button>
+          <button id="backToLobbyBtn" class="primary">Torna alla Lobby</button>
+        </div>
+      </header>
+
+      <div id="winBanner" class="banner"></div>
+
+      <div class="status-bar">
+        <div class="scoreboard">
+          <div class="score-pill red">ROSSI: <span id="redLeft">0</span></div>
+          <div class="score-pill blue">BLU: <span id="blueLeft">0</span></div>
+          <div class="turn-indicator">
+            <span id="turnDot" class="turn-dot red"></span>
+            <span id="turnText">Turno Rossi</span>
+          </div>
+          <button id="passTurnBtn">Passa Turno</button>
+          <button id="undoBtn">Annulla</button>
+        </div>
+
+        <div id="timerBox" class="timer-box">
+          <select id="timerSelect" aria-label="Durata timer">
+            <option value="60">1:00</option>
+            <option value="90">1:30</option>
+            <option value="120">2:00</option>
+            <option value="180">3:00</option>
+            <option value="300">5:00</option>
+          </select>
+          <span id="timerDisplay" class="timer-display">01:30</span>
+          <button id="timerToggleBtn">Avvia</button>
+          <button id="timerResetBtn">Reset</button>
+        </div>
+      </div>
+
+      <main id="board" class="board"></main>
+    </section>
+  </div>
+
+  <!-- Modal modifica impostazioni dalla Lobby (solo Host) -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>⚙️ Modifica Impostazioni Partita</h3>
+      <div>
+        <label class="field-label" for="mTitle">Titolo della festa / partita</label>
+        <input type="text" id="mTitle" maxlength="32" />
+      </div>
+      <div class="settings-grid">
+        <div>
+          <label class="field-label" for="mGrid">Dimensione Griglia</label>
+          <select id="mGrid">
+            <option value="4x4">4×4 — Veloce (16 parole)</option>
+            <option value="5x5">5×5 — Classica (25 parole)</option>
+            <option value="6x5">6×5 — Estesa (30 parole)</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="mAssassins">Numero di Assassini 💀</label>
+          <select id="mAssassins">
+            <option value="0">0 (Nessun assassino)</option>
+            <option value="1">1 (Classico)</option>
+            <option value="2">2 (Difficile)</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="mStartTeam">Squadra che inizia</label>
+          <select id="mStartTeam">
+            <option value="random">Casuale</option>
+            <option value="red">Sempre Rossa</option>
+            <option value="blue">Sempre Blu</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="mTimer">Timer per turno</label>
+          <select id="mTimer">
+            <option value="0">Disattivato</option>
+            <option value="60">1:00</option>
+            <option value="90">1:30</option>
+            <option value="120">2:00</option>
+            <option value="180">3:00</option>
+            <option value="300">5:00</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="mMinPlayers">Minimo giocatori</label>
+          <select id="mMinPlayers">
+            <option value="1">1 (Modalità test)</option>
+            <option value="2">2 giocatori</option>
+            <option value="4">4 giocatori (2 vs 2)</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="mCountdown">Conto alla rovescia</label>
+          <select id="mCountdown">
+            <option value="3">3 secondi</option>
+            <option value="5">5 secondi</option>
+            <option value="0">Immediato</option>
+          </select>
+        </div>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="mNoRepeats" />
+        <span><strong>Non ripetere parole già uscite</strong></span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="mAutoTimer" />
+        <span><strong>Avvia il timer automaticamente</strong> ad ogni turno</span>
+      </label>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;">
+        <button id="cancelModalBtn">Annulla</button>
+        <button id="saveModalBtn" class="primary">Salva Impostazioni</button>
       </div>
     </div>
-
-    <main id="board" class="board" aria-label="Tabellone Nome in Codice"></main>
-
-    <p class="footer-note" id="footerNote">
-      Condividi il codice partita con i due Capi Squadra: dal loro telefono potranno attivare la "Vista Capo Squadra" per vedere la mappa segreta.
-    </p>
   </div>
 
   <script>
-    // Parole di riserva usate solo se parole.txt non è raggiungibile (es. apertura file locale senza server)
     const FALLBACK_WORDS = [
       "TESI","CORONA","SPRITZ","RELATORE","TIROCINIO","ESAME","APPUNTI","CAFFÈ",
       "BIBLIOTECA","FUORICORSO","PROCLAMAZIONE","TOGA","PAPIRO","FESTA","CONFETTI",
@@ -352,297 +853,88 @@
       "COINQUILINI","PENDOLARE","SLIDE","BIBLIOGRAFIA","STAGE","ERASMUS","NOTTATA","LAUREA"
     ];
 
-    let allWords = [];
-    let currentSeed = "";
-    let cards = []; // { word, role: 'red'|'blue'|'neutral'|'assassin', revealed: bool, marked: bool }
-    let currentTurn = "red";
-    let gameOver = false;
-    let spymasterMode = false;
-    let historyStack = [];
-
-    // --- Generatore pseudocasuale deterministico (stesso codice = stessa partita) ---
-    function cyrb128(str) {
-      let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
-      for (let i = 0, k; i < str.length; i++) {
-        k = str.charCodeAt(i);
-        h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
-        h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
-        h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
-        h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
-      }
-      h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
-      h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
-      h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
-      h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
-      return (h1 ^ h2 ^ h3 ^ h4) >>> 0;
-    }
-
-    function mulberry32(a) {
-      return function() {
-        let t = a += 0x6D2B79F5;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
-    }
-
-    function shuffleSeeded(array, rng) {
-      const arr = [...array];
-      for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        [arr[i], arr[j]] = [arr[j], arr[i]];
-      }
-      return arr;
-    }
-
-    function generateRandomCode() {
-      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let code = "";
-      for (let i = 0; i < 5; i++) {
-        code += chars[Math.floor(Math.random() * chars.length)];
-      }
-      return code;
-    }
-
-    // --- Caricamento parole.txt ---
-    async function loadWords() {
-      const infoBanner = document.getElementById("infoBanner");
-      try {
-        const res = await fetch("parole.txt?v=" + Date.now(), { cache: "no-store" });
-        if (!res.ok) throw new Error("File non trovato");
-        const text = await res.text();
-        const parsed = [...new Set(
-          text.split(/\r?\n/).map(w => w.trim()).filter(w => w.length > 0)
-        )];
-
-        if (parsed.length < 25) {
-          showInfo(`Attenzione: parole.txt contiene solo ${parsed.length} parole (ne servono almeno 25). Aggiungo parole di esempio per completare la griglia.`);
-          allWords = [...parsed, ...FALLBACK_WORDS.filter(w => !parsed.includes(w))];
-        } else {
-          allWords = parsed;
-          infoBanner.classList.remove("show");
-        }
-      } catch (e) {
-        allWords = [...FALLBACK_WORDS];
-        showInfo("Modalità anteprima locale: parole.txt non caricato (su GitHub Pages verrà letto automaticamente). Uso le parole di esempio.");
-      }
-    }
-
-    function showInfo(msg) {
-      const el = document.getElementById("infoBanner");
-      el.textContent = msg;
-      el.classList.add("show");
-    }
-
-    // --- Inizializzazione Partita ---
-    function startGame(seed) {
-      currentSeed = (seed || generateRandomCode()).trim().toUpperCase();
-      document.getElementById("seedInput").value = currentSeed;
-
-      // Aggiorna URL senza ricaricare la pagina
-      const url = new URL(window.location.href);
-      url.searchParams.set("codice", currentSeed);
-      window.history.replaceState({}, "", url);
-
-      const rng = mulberry32(cyrb128(currentSeed));
-
-      const chosenWords = shuffleSeeded(allWords, rng).slice(0, 25);
-      const startingTeam = rng() < 0.5 ? "red" : "blue";
-      const secondTeam = startingTeam === "red" ? "blue" : "red";
-
-      const roles = [
-        ...Array(9).fill(startingTeam),
-        ...Array(8).fill(secondTeam),
-        ...Array(7).fill("neutral"),
-        "assassin"
-      ];
-      const shuffledRoles = shuffleSeeded(roles, rng);
-
-      cards = chosenWords.map((word, idx) => ({
-        word,
-        role: shuffledRoles[idx],
-        revealed: false,
-        marked: false
-      }));
-
-      currentTurn = startingTeam;
-      gameOver = false;
-      historyStack = [];
-      hideWinBanner();
-      resetTimer();
-      render();
-    }
-
-    // --- Rendering ---
-    function render() {
-      const boardEl = document.getElementById("board");
-      boardEl.className = spymasterMode ? "board spymaster" : "board";
-      boardEl.innerHTML = "";
-
-      cards.forEach((card, index) => {
-        const div = document.createElement("div");
-        div.className = "card";
-        div.textContent = card.word;
-
-        if (spymasterMode) {
-          div.classList.add(card.role);
-          if (card.marked || card.revealed) div.classList.add("marked");
-        } else if (card.revealed) {
-          div.classList.add("revealed", card.role);
-        }
-
-        div.addEventListener("click", () => handleCardClick(index));
-        boardEl.appendChild(div);
-      });
-
-      const redLeft = cards.filter(c => c.role === "red" && !c.revealed).length;
-      const blueLeft = cards.filter(c => c.role === "blue" && !c.revealed).length;
-
-      document.getElementById("redLeft").textContent = redLeft;
-      document.getElementById("blueLeft").textContent = blueLeft;
-
-      const turnDot = document.getElementById("turnDot");
-      const turnText = document.getElementById("turnText");
-      turnDot.className = `turn-dot ${currentTurn}`;
-      turnText.textContent = currentTurn === "red" ? "Turno Rossi" : "Turno Blu";
-
-      const modeBtn = document.getElementById("modeBtn");
-      modeBtn.textContent = spymasterMode ? "Vista: Capo Squadra" : "Vista: Tabellone";
-      modeBtn.className = spymasterMode ? "spymaster-active" : "";
-
-      document.getElementById("undoBtn").disabled = historyStack.length === 0 || spymasterMode;
-    }
-
-    function handleCardClick(index) {
-      const card = cards[index];
-
-      // In modalità Capo Squadra il click segna/desegna la parola come già uscita (solo in locale sul suo telefono)
-      if (spymasterMode) {
-        card.marked = !card.marked;
-        render();
-        return;
-      }
-
-      if (gameOver || card.revealed) return;
-
-      // Salva stato per Annulla
-      historyStack.push({ index, prevTurn: currentTurn });
-
-      card.revealed = true;
-
-      if (card.role === "assassin") {
-        gameOver = true;
-        const winner = currentTurn === "red" ? "blue" : "red";
-        showWinBanner(winner, "Assassino colpito! 💀");
-      } else {
-        const redLeft = cards.filter(c => c.role === "red" && !c.revealed).length;
-        const blueLeft = cards.filter(c => c.role === "blue" && !c.revealed).length;
-
-        if (redLeft === 0) {
-          gameOver = true;
-          showWinBanner("red", "Tutte le carte rosse trovate!");
-        } else if (blueLeft === 0) {
-          gameOver = true;
-          showWinBanner("blue", "Tutte le carte blu trovate!");
-        } else if (card.role !== currentTurn) {
-          currentTurn = currentTurn === "red" ? "blue" : "red";
-          resetTimer();
-        }
-      }
-
-      render();
-    }
-
-    function showWinBanner(winner, reason) {
-      const banner = document.getElementById("winBanner");
-      const label = winner === "red" ? "VINCE LA SQUADRA ROSSA! 🏆" : "VINCE LA SQUADRA BLU! 🏆";
-      banner.className = `banner show ${winner === "red" ? "win-red" : "win-blue"}`;
-      banner.innerHTML = `
-        <span>${label} (${reason})</span>
-        <button onclick="revealAllCards()">Mostra tutte le carte</button>
-      `;
-      stopTimer();
-    }
-
-    function hideWinBanner() {
-      const banner = document.getElementById("winBanner");
-      banner.className = "banner";
-      banner.innerHTML = "";
-    }
-
-    window.revealAllCards = function() {
-      cards.forEach(c => c.revealed = true);
-      render();
+    const GRID_CONFIGS = {
+      "4x4": { cols: 4, total: 16, first: 6, second: 5 },
+      "5x5": { cols: 5, total: 25, first: 9, second: 8 },
+      "6x5": { cols: 6, total: 30, first: 11, second: 10 }
     };
 
-    // --- Event Listeners Controlli ---
-    document.getElementById("newGameBtn").addEventListener("click", () => {
-      if (confirm("Vuoi iniziare una nuova partita con 25 nuove parole?")) {
-        startGame(generateRandomCode());
-      }
-    });
+    const PEER_PREFIX = "cn-laurea-room-";
 
-    document.getElementById("loadSeedBtn").addEventListener("click", () => {
-      const val = document.getElementById("seedInput").value.trim();
-      if (val) startGame(val);
-    });
+    // Rete
+    let peer = null;
+    let isHost = false;
+    let hostConn = null;
+    let guestConns = new Map();
+    let myId = null;
+    let roomCode = "";
+    let allWords = [];
+    let usedWords = new Set();
 
-    document.getElementById("seedInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        const val = e.target.value.trim();
-        if (val) startGame(val);
-      }
-    });
+    // UI locale
+    let spymasterMode = false;
+    let lastPhase = "start";
 
-    document.getElementById("copyLinkBtn").addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(window.location.href);
-        const btn = document.getElementById("copyLinkBtn");
-        const old = btn.textContent;
-        btn.textContent = "Copiato!";
-        setTimeout(() => btn.textContent = old, 1500);
-      } catch {
-        alert("Copia questo link:\n" + window.location.href);
-      }
-    });
+    // Stato condiviso
+    let state = {
+      phase: "lobby",
+      settings: {
+        title: "Nome in Codice — Laurea",
+        grid: "5x5",
+        assassins: 1,
+        startTeam: "random",
+        timerDuration: 90,
+        minPlayers: 2,
+        countdownSec: 3,
+        noRepeats: true,
+        autoTimer: false
+      },
+      players: [],
+      countdown: null,
+      cards: [],
+      currentTurn: "red",
+      gameOver: false,
+      winner: null,
+      winReason: "",
+      historyStack: [],
+      timeLeft: 90,
+      timerRunning: false
+    };
 
-    document.getElementById("modeBtn").addEventListener("click", () => {
-      if (!spymasterMode) {
-        if (!confirm("Attivare la Vista Capo Squadra? Vedrai tutti i colori segreti (fallo solo se sei un Capo Squadra!).")) {
-          return;
-        }
-      }
-      spymasterMode = !spymasterMode;
-      render();
-    });
-
-    document.getElementById("passTurnBtn").addEventListener("click", () => {
-      if (gameOver) return;
-      currentTurn = currentTurn === "red" ? "blue" : "red";
-      resetTimer();
-      render();
-    });
-
-    document.getElementById("undoBtn").addEventListener("click", () => {
-      if (historyStack.length === 0) return;
-      const last = historyStack.pop();
-      cards[last.index].revealed = false;
-      currentTurn = last.prevTurn;
-      gameOver = false;
-      hideWinBanner();
-      render();
-    });
-
-    // --- Timer ---
+    let countdownInterval = null;
     let timerInterval = null;
-    let timeLeft = 90;
 
-    function updateTimerUI() {
-      const m = String(Math.floor(timeLeft / 60)).padStart(2, "0");
-      const s = String(timeLeft % 60).padStart(2, "0");
-      const display = document.getElementById("timerDisplay");
-      display.textContent = `${m}:${s}`;
-      display.classList.toggle("warning", timeLeft <= 10 && timeLeft > 0);
+    // --- Utility ---
+    function generateCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 5; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function showBanner(msg, type = "info") {
+      const el = document.getElementById("globalBanner");
+      el.textContent = msg;
+      el.className = `banner show ${type}`;
+    }
+
+    function hideBanner() {
+      document.getElementById("globalBanner").className = "banner";
     }
 
     function playBeep() {
@@ -660,45 +952,747 @@
       } catch {}
     }
 
-    function stopTimer() {
+    function readSettingsFromStartScreen() {
+      return {
+        title: document.getElementById("cfgTitle").value.trim() || "Nome in Codice",
+        grid: document.getElementById("cfgGrid").value,
+        assassins: parseInt(document.getElementById("cfgAssassins").value, 10),
+        startTeam: document.getElementById("cfgStartTeam").value,
+        timerDuration: parseInt(document.getElementById("cfgTimer").value, 10),
+        minPlayers: parseInt(document.getElementById("cfgMinPlayers").value, 10),
+        countdownSec: parseInt(document.getElementById("cfgCountdown").value, 10),
+        noRepeats: document.getElementById("cfgNoRepeats").checked,
+        autoTimer: document.getElementById("cfgAutoTimer").checked
+      };
+    }
+
+    // --- Caricamento parole.txt (Host) ---
+    async function loadWords() {
+      try {
+        const res = await fetch("parole.txt?v=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) throw new Error("not found");
+        const text = await res.text();
+        const parsed = [...new Set(text.split(/\r?\n/).map(w => w.trim()).filter(Boolean))];
+        const needed = GRID_CONFIGS[state.settings.grid].total;
+
+        if (parsed.length < needed) {
+          showBanner(`parole.txt ha ${parsed.length} parole, ma la griglia ${state.settings.grid} ne richiede ${needed}. Completo con parole di esempio.`, "info");
+          allWords = [...parsed, ...FALLBACK_WORDS.filter(w => !parsed.includes(w))];
+        } else {
+          allWords = parsed;
+        }
+      } catch {
+        allWords = [...FALLBACK_WORDS];
+        showBanner("Modalità anteprima locale: parole.txt non letto (su GitHub Pages verrà caricato automaticamente). Uso parole di esempio.", "info");
+      }
+    }
+
+    // --- Rete: HOST ---
+    async function createRoom(forcedCode) {
+      document.getElementById("connectStatus").textContent = "Creazione stanza in corso...";
+      state.settings = readSettingsFromStartScreen();
+      state.timeLeft = state.settings.timerDuration;
+      await loadWords();
+
+      roomCode = (forcedCode || generateCode()).toUpperCase();
+      isHost = true;
+
+      peer = new Peer(PEER_PREFIX + roomCode);
+
+      peer.on("open", (id) => {
+        myId = id;
+        const url = new URL(window.location.href);
+        url.searchParams.set("stanza", roomCode);
+        window.history.replaceState({}, "", url);
+
+        state.players = [{
+          id: myId,
+          name: "Giocatore 1",
+          team: "red",
+          isSpymaster: false,
+          ready: false
+        }];
+
+        document.getElementById("nicknameInput").value = "Giocatore 1";
+        document.getElementById("roleBadge").textContent = "Sei l'organizzatore (Host) — tieni questa pagina aperta";
+        document.getElementById("editSettingsBtn").classList.remove("hidden");
+        enterLobbyView();
+        renderAll();
+      });
+
+      peer.on("connection", (conn) => {
+        conn.on("open", () => {
+          guestConns.set(conn.peer, conn);
+        });
+        conn.on("data", (msg) => handleHostMessage(conn.peer, msg));
+        conn.on("close", () => {
+          guestConns.delete(conn.peer);
+          state.players = state.players.filter(p => p.id !== conn.peer);
+          checkReadyStatus();
+          broadcastState();
+        });
+      });
+
+      peer.on("error", (err) => {
+        if (err.type === "unavailable-id") {
+          createRoom(generateCode());
+        } else {
+          showBanner("Errore di connessione: " + err.type, "error");
+        }
+      });
+    }
+
+    // --- Rete: GUEST ---
+    function joinRoom(code) {
+      roomCode = code.trim().toUpperCase();
+      if (!roomCode) return;
+      isHost = false;
+      document.getElementById("connectStatus").textContent = `Connessione alla stanza ${roomCode}...`;
+
+      peer = new Peer();
+
+      const timeout = setTimeout(() => {
+        if (!hostConn || !hostConn.open) {
+          showBanner(`Impossibile trovare la stanza "${roomCode}". Verifica il codice o che l'Host abbia la pagina aperta.`, "error");
+          document.getElementById("connectStatus").textContent = "";
+        }
+      }, 8000);
+
+      peer.on("open", (id) => {
+        myId = id;
+        hostConn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
+
+        hostConn.on("open", () => {
+          clearTimeout(timeout);
+          hideBanner();
+          const url = new URL(window.location.href);
+          url.searchParams.set("stanza", roomCode);
+          window.history.replaceState({}, "", url);
+
+          document.getElementById("roleBadge").textContent = "Connesso alla stanza";
+          sendToHost({ type: "JOIN" });
+          enterLobbyView();
+        });
+
+        hostConn.on("data", (msg) => {
+          if (msg.type === "STATE") {
+            const prevTime = state.timeLeft;
+            state = msg.state;
+            if (prevTime > 0 && state.timeLeft === 0) playBeep();
+            renderAll();
+          }
+        });
+
+        hostConn.on("close", () => {
+          showBanner("Connessione persa con l'Host della stanza.", "error");
+        });
+      });
+
+      peer.on("error", (err) => {
+        clearTimeout(timeout);
+        showBanner("Errore di connessione: " + err.type, "error");
+      });
+    }
+
+    window.addEventListener("beforeunload", () => {
+      if (hostConn) hostConn.close();
+      if (peer) peer.destroy();
+    });
+
+    function sendToHost(msg) {
+      if (isHost) handleHostMessage(myId, msg);
+      else if (hostConn && hostConn.open) hostConn.send(msg);
+    }
+
+    function broadcastState() {
+      if (!isHost) return;
+      for (const conn of guestConns.values()) {
+        if (conn.open) conn.send({ type: "STATE", state });
+      }
+      renderAll();
+    }
+
+    // --- Logica Autorevole (HOST) ---
+    function handleHostMessage(senderId, msg) {
+      if (!isHost) return;
+
+      switch (msg.type) {
+        case "JOIN": {
+          if (!state.players.find(p => p.id === senderId)) {
+            const redCount = state.players.filter(p => p.team === "red").length;
+            const blueCount = state.players.filter(p => p.team === "blue").length;
+            state.players.push({
+              id: senderId,
+              name: `Giocatore ${state.players.length + 1}`,
+              team: redCount <= blueCount ? "red" : "blue",
+              isSpymaster: false,
+              ready: false
+            });
+            cancelCountdown();
+          }
+          broadcastState();
+          break;
+        }
+
+        case "UPDATE_PLAYER": {
+          const p = state.players.find(pl => pl.id === senderId);
+          if (!p || p.ready) return;
+          if (typeof msg.name === "string") p.name = msg.name.slice(0, 18);
+          if (msg.team === "red" || msg.team === "blue") p.team = msg.team;
+          if (typeof msg.isSpymaster === "boolean") p.isSpymaster = msg.isSpymaster;
+          broadcastState();
+          break;
+        }
+
+        case "TOGGLE_READY": {
+          const p = state.players.find(pl => pl.id === senderId);
+          if (!p) return;
+          if (!p.ready && (!p.name || !p.name.trim())) return;
+          p.ready = !p.ready;
+          checkReadyStatus();
+          broadcastState();
+          break;
+        }
+
+        case "SHUFFLE_TEAMS": {
+          if (state.phase !== "lobby") return;
+          cancelCountdown();
+          const shuffled = shuffle(state.players);
+          const half = Math.ceil(shuffled.length / 2);
+          shuffled.forEach((p, idx) => {
+            p.team = idx < half ? "red" : "blue";
+            p.ready = false;
+          });
+          broadcastState();
+          break;
+        }
+
+        case "UPDATE_SETTINGS": {
+          if (senderId !== myId || state.phase !== "lobby") return;
+          state.settings = { ...state.settings, ...msg.settings };
+          state.timeLeft = state.settings.timerDuration;
+          checkReadyStatus();
+          broadcastState();
+          break;
+        }
+
+        case "REVEAL_CARD": {
+          if (state.phase !== "playing" || state.gameOver) return;
+          const card = state.cards[msg.index];
+          if (!card || card.revealed) return;
+
+          state.historyStack.push({ index: msg.index, prevTurn: state.currentTurn });
+          card.revealed = true;
+
+          if (card.role === "assassin") {
+            state.gameOver = true;
+            state.winner = state.currentTurn === "red" ? "blue" : "red";
+            state.winReason = "Assassino colpito! 💀";
+            stopHostTimer();
+          } else {
+            const redLeft = state.cards.filter(c => c.role === "red" && !c.revealed).length;
+            const blueLeft = state.cards.filter(c => c.role === "blue" && !c.revealed).length;
+
+            if (redLeft === 0) {
+              state.gameOver = true;
+              state.winner = "red";
+              state.winReason = "Tutte le carte rosse trovate!";
+              stopHostTimer();
+            } else if (blueLeft === 0) {
+              state.gameOver = true;
+              state.winner = "blue";
+              state.winReason = "Tutte le carte blu trovate!";
+              stopHostTimer();
+            } else if (card.role !== state.currentTurn) {
+              state.currentTurn = state.currentTurn === "red" ? "blue" : "red";
+              resetHostTimer(state.settings.autoTimer);
+            }
+          }
+          broadcastState();
+          break;
+        }
+
+        case "PASS_TURN": {
+          if (state.phase !== "playing" || state.gameOver) return;
+          state.currentTurn = state.currentTurn === "red" ? "blue" : "red";
+          resetHostTimer(state.settings.autoTimer);
+          broadcastState();
+          break;
+        }
+
+        case "UNDO": {
+          if (state.phase !== "playing" || state.historyStack.length === 0) return;
+          const last = state.historyStack.pop();
+          state.cards[last.index].revealed = false;
+          state.currentTurn = last.prevTurn;
+          state.gameOver = false;
+          state.winner = null;
+          state.winReason = "";
+          broadcastState();
+          break;
+        }
+
+        case "REVEAL_ALL": {
+          if (state.phase !== "playing") return;
+          state.cards.forEach(c => c.revealed = true);
+          broadcastState();
+          break;
+        }
+
+        case "BACK_TO_LOBBY": {
+          stopHostTimer();
+          cancelCountdown();
+          state.phase = "lobby";
+          state.players.forEach(p => p.ready = false);
+          broadcastState();
+          break;
+        }
+
+        case "TIMER_SET": {
+          state.settings.timerDuration = parseInt(msg.seconds, 10) || 90;
+          resetHostTimer(false);
+          broadcastState();
+          break;
+        }
+
+        case "TIMER_TOGGLE": {
+          if (state.settings.timerDuration <= 0) return;
+          if (state.timerRunning) stopHostTimer();
+          else startHostTimer();
+          broadcastState();
+          break;
+        }
+
+        case "TIMER_RESET": {
+          resetHostTimer(false);
+          broadcastState();
+          break;
+        }
+      }
+    }
+
+    function startHostTimer() {
+      if (state.settings.timerDuration <= 0) return;
+      if (state.timeLeft <= 0) state.timeLeft = state.settings.timerDuration;
+      state.timerRunning = true;
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        state.timeLeft--;
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          stopHostTimer();
+          playBeep();
+        }
+        broadcastState();
+      }, 1000);
+    }
+
+    function stopHostTimer() {
       clearInterval(timerInterval);
       timerInterval = null;
-      document.getElementById("timerToggleBtn").textContent = "Avvia";
+      state.timerRunning = false;
     }
 
-    function resetTimer() {
-      stopTimer();
-      timeLeft = parseInt(document.getElementById("timerSelect").value, 10);
-      updateTimerUI();
+    function resetHostTimer(autoStart = false) {
+      stopHostTimer();
+      state.timeLeft = state.settings.timerDuration;
+      if (autoStart && state.settings.timerDuration > 0) {
+        startHostTimer();
+      }
     }
 
-    document.getElementById("timerSelect").addEventListener("change", resetTimer);
+    function cancelCountdown() {
+      clearInterval(countdownInterval);
+      countdownInterval = null;
+      state.countdown = null;
+    }
 
-    document.getElementById("timerToggleBtn").addEventListener("click", () => {
-      if (timerInterval) {
-        stopTimer();
-      } else {
-        if (timeLeft <= 0) resetTimer();
-        document.getElementById("timerToggleBtn").textContent = "Pausa";
-        timerInterval = setInterval(() => {
-          timeLeft--;
-          updateTimerUI();
-          if (timeLeft <= 0) {
-            stopTimer();
-            playBeep();
+    function checkReadyStatus() {
+      if (state.phase !== "lobby") return;
+      const minP = state.settings.minPlayers || 2;
+      const allReady = state.players.length >= minP && state.players.every(p => p.ready);
+
+      if (allReady && !countdownInterval) {
+        if (state.settings.countdownSec === 0) {
+          startNewGameOnHost();
+          return;
+        }
+        state.countdown = state.settings.countdownSec;
+        countdownInterval = setInterval(() => {
+          state.countdown--;
+          if (state.countdown <= 0) {
+            cancelCountdown();
+            startNewGameOnHost();
+          } else {
+            broadcastState();
           }
         }, 1000);
+      } else if (!allReady && countdownInterval) {
+        cancelCountdown();
+      }
+    }
+
+    function startNewGameOnHost() {
+      const cfg = GRID_CONFIGS[state.settings.grid] || GRID_CONFIGS["5x5"];
+
+      // Selezione parole evitando ripetizioni se l'opzione è attiva
+      let pool = allWords;
+      if (state.settings.noRepeats) {
+        const fresh = allWords.filter(w => !usedWords.has(w));
+        if (fresh.length >= cfg.total) {
+          pool = fresh;
+        } else {
+          usedWords.clear();
+          pool = allWords;
+        }
+      }
+
+      const chosenWords = shuffle(pool).slice(0, cfg.total);
+      if (state.settings.noRepeats) {
+        chosenWords.forEach(w => usedWords.add(w));
+      }
+
+      let startingTeam = state.settings.startTeam;
+      if (startingTeam !== "red" && startingTeam !== "blue") {
+        startingTeam = Math.random() < 0.5 ? "red" : "blue";
+      }
+      const secondTeam = startingTeam === "red" ? "blue" : "red";
+      const assassinsCount = Math.min(2, Math.max(0, state.settings.assassins));
+      const neutralCount = cfg.total - cfg.first - cfg.second - assassinsCount;
+
+      const roles = shuffle([
+        ...Array(cfg.first).fill(startingTeam),
+        ...Array(cfg.second).fill(secondTeam),
+        ...Array(neutralCount).fill("neutral"),
+        ...Array(assassinsCount).fill("assassin")
+      ]);
+
+      state.cards = chosenWords.map((word, idx) => ({
+        word,
+        role: roles[idx],
+        revealed: false
+      }));
+      state.currentTurn = startingTeam;
+      state.gameOver = false;
+      state.winner = null;
+      state.winReason = "";
+      state.historyStack = [];
+      state.phase = "playing";
+      resetHostTimer(state.settings.autoTimer);
+      broadcastState();
+    }
+
+    // --- Rendering UI ---
+    function enterLobbyView() {
+      document.getElementById("startScreen").classList.add("hidden");
+      document.getElementById("lobbyRoomCode").textContent = roomCode;
+      document.getElementById("gameRoomTag").textContent = `· Stanza ${roomCode}`;
+    }
+
+    function renderAll() {
+      const lobbyEl = document.getElementById("lobbyScreen");
+      const gameEl = document.getElementById("gameScreen");
+      const me = state.players.find(p => p.id === myId);
+
+      if (lastPhase !== "playing" && state.phase === "playing" && me) {
+        spymasterMode = !!me.isSpymaster;
+      }
+      lastPhase = state.phase;
+
+      if (state.phase === "lobby") {
+        lobbyEl.classList.remove("hidden");
+        gameEl.classList.add("hidden");
+        renderLobby(me);
+      } else {
+        lobbyEl.classList.add("hidden");
+        gameEl.classList.remove("hidden");
+        renderGame();
+      }
+    }
+
+    function renderLobby(me) {
+      const s = state.settings;
+      document.getElementById("lobbyTitle").textContent = `🎓 ${s.title}`;
+
+      // Riepilogo impostazioni visibile a tutti
+      const startMap = { random: "Inizio casuale", red: "Iniziano i Rossi", blue: "Iniziano i Blu" };
+      const timerLabel = s.timerDuration > 0
+        ? `Timer ${Math.floor(s.timerDuration / 60)}:${String(s.timerDuration % 60).padStart(2, "0")}${s.autoTimer ? " (auto)" : ""}`
+        : "Senza timer";
+
+      document.getElementById("lobbySettingsChips").innerHTML = [
+        `Griglia ${s.grid}`,
+        `${s.assassins} ${s.assassins === 1 ? "Assassino" : "Assassini"}`,
+        startMap[s.startTeam] || "Inizio casuale",
+        timerLabel,
+        s.noRepeats ? "No parole ripetute" : "Parole libere"
+      ].map(t => `<span class="settings-chip">${escapeHtml(t)}</span>`).join("");
+
+      const nickInput = document.getElementById("nicknameInput");
+      const pickRedBtn = document.getElementById("pickRedBtn");
+      const pickBlueBtn = document.getElementById("pickBlueBtn");
+      const spyCheckbox = document.getElementById("spyCheckbox");
+      const readyBtn = document.getElementById("readyBtn");
+
+      if (me) {
+        if (document.activeElement !== nickInput && nickInput.value !== me.name) {
+          nickInput.value = me.name;
+        }
+        nickInput.disabled = me.ready;
+        pickRedBtn.disabled = me.ready;
+        pickBlueBtn.disabled = me.ready;
+        spyCheckbox.disabled = me.ready;
+        spyCheckbox.checked = me.isSpymaster;
+
+        pickRedBtn.className = "team-choice" + (me.team === "red" ? " selected-red" : "");
+        pickBlueBtn.className = "team-choice" + (me.team === "blue" ? " selected-blue" : "");
+
+        if (me.ready) {
+          readyBtn.textContent = "✓ Sei pronto — Clicca per modificare";
+          readyBtn.className = "ready-btn is-ready";
+        } else {
+          readyBtn.textContent = "Sono pronto";
+          readyBtn.className = "success ready-btn";
+        }
+      }
+
+      const redPlayers = state.players.filter(p => p.team === "red");
+      const bluePlayers = state.players.filter(p => p.team === "blue");
+
+      document.getElementById("playerCount").textContent = state.players.length;
+      document.getElementById("redCount").textContent = redPlayers.length;
+      document.getElementById("blueCount").textContent = bluePlayers.length;
+
+      const renderList = (listEl, players) => {
+        listEl.innerHTML = players.length === 0
+          ? `<span class="muted-note">Nessun giocatore</span>`
+          : players.map(p => `
+              <div class="player-row">
+                <span>
+                  ${escapeHtml(p.name || "Senza nome")}
+                  ${p.id === myId ? " <em style='color:var(--accent)'>(Tu)</em>" : ""}
+                  ${p.isSpymaster ? " 👑" : ""}
+                </span>
+                <span class="player-status ${p.ready ? "ready" : "waiting"}">
+                  ${p.ready ? "✓ Pronto" : "In attesa"}
+                </span>
+              </div>
+            `).join("");
+      };
+
+      renderList(document.getElementById("redPlayersList"), redPlayers);
+      renderList(document.getElementById("bluePlayersList"), bluePlayers);
+
+      const readyCount = state.players.filter(p => p.ready).length;
+      document.getElementById("readyCounterText").textContent = `Pronti: ${readyCount} / ${state.players.length}`;
+
+      const minP = s.minPlayers || 2;
+      document.getElementById("startHint").textContent = state.players.length < minP
+        ? `Servono almeno ${minP} giocatori connessi per avviare.`
+        : `La partita parte appena tutti premono "Sono pronto".`;
+
+      const cdBanner = document.getElementById("countdownBanner");
+      if (state.countdown !== null) {
+        cdBanner.textContent = `Tutti pronti! La partita inizia tra ${state.countdown}...`;
+        cdBanner.classList.remove("hidden");
+      } else {
+        cdBanner.classList.add("hidden");
+      }
+    }
+
+    function renderGame() {
+      const cfg = GRID_CONFIGS[state.settings.grid] || GRID_CONFIGS["5x5"];
+      document.getElementById("gameTitleText").textContent = state.settings.title.toUpperCase();
+
+      const boardEl = document.getElementById("board");
+      boardEl.style.gridTemplateColumns = `repeat(${cfg.cols}, minmax(0, 1fr))`;
+      boardEl.className = spymasterMode ? "board spymaster" : "board";
+      boardEl.innerHTML = "";
+
+      state.cards.forEach((card, idx) => {
+        const div = document.createElement("div");
+        div.className = "card";
+        div.textContent = card.word;
+
+        if (spymasterMode) {
+          div.classList.add(card.role);
+          if (card.revealed) div.classList.add("revealed");
+        } else if (card.revealed) {
+          div.classList.add("revealed", card.role);
+        }
+
+        div.addEventListener("click", () => {
+          if (spymasterMode) return;
+          sendToHost({ type: "REVEAL_CARD", index: idx });
+        });
+        boardEl.appendChild(div);
+      });
+
+      const redLeft = state.cards.filter(c => c.role === "red" && !c.revealed).length;
+      const blueLeft = state.cards.filter(c => c.role === "blue" && !c.revealed).length;
+      document.getElementById("redLeft").textContent = redLeft;
+      document.getElementById("blueLeft").textContent = blueLeft;
+
+      document.getElementById("turnDot").className = `turn-dot ${state.currentTurn}`;
+      document.getElementById("turnText").textContent = state.currentTurn === "red" ? "Turno Rossi" : "Turno Blu";
+
+      const modeBtn = document.getElementById("modeBtn");
+      modeBtn.textContent = spymasterMode ? "Vista: Capo Squadra" : "Vista: Tabellone";
+      modeBtn.className = spymasterMode ? "spymaster-active" : "";
+
+      document.getElementById("undoBtn").disabled = state.historyStack.length === 0;
+
+      // Timer
+      const timerBox = document.getElementById("timerBox");
+      if (state.settings.timerDuration <= 0) {
+        timerBox.classList.add("hidden");
+      } else {
+        timerBox.classList.remove("hidden");
+        document.getElementById("timerSelect").value = String(state.settings.timerDuration);
+        const m = String(Math.floor(state.timeLeft / 60)).padStart(2, "0");
+        const s = String(state.timeLeft % 60).padStart(2, "0");
+        const timerDisplay = document.getElementById("timerDisplay");
+        timerDisplay.textContent = `${m}:${s}`;
+        timerDisplay.classList.toggle("warning", state.timeLeft <= 10 && state.timeLeft > 0);
+        document.getElementById("timerToggleBtn").textContent = state.timerRunning ? "Pausa" : "Avvia";
+      }
+
+      // Banner vittoria
+      const winBanner = document.getElementById("winBanner");
+      if (state.gameOver && state.winner) {
+        const label = state.winner === "red" ? "VINCE LA SQUADRA ROSSA! 🏆" : "VINCE LA SQUADRA BLU! 🏆";
+        winBanner.className = `banner show ${state.winner === "red" ? "win-red" : "win-blue"}`;
+        winBanner.innerHTML = `
+          <span>${label} (${state.winReason})</span>
+          <button onclick="sendToHost({ type: 'REVEAL_ALL' })">Mostra tutte le carte</button>
+        `;
+      } else {
+        winBanner.className = "banner";
+        winBanner.innerHTML = "";
+      }
+    }
+
+    // --- Event Listeners ---
+    document.getElementById("createRoomBtn").addEventListener("click", () => createRoom());
+
+    document.getElementById("joinRoomBtn").addEventListener("click", () => {
+      const code = document.getElementById("joinCodeInput").value.trim();
+      if (code) joinRoom(code);
+    });
+
+    document.getElementById("joinCodeInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const code = e.target.value.trim();
+        if (code) joinRoom(code);
       }
     });
 
-    document.getElementById("timerResetBtn").addEventListener("click", resetTimer);
+    document.getElementById("copyInviteBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        const btn = document.getElementById("copyInviteBtn");
+        btn.textContent = "Link Copiato!";
+        setTimeout(() => btn.textContent = "Copia Link Invito", 1600);
+      } catch {
+        alert("Condividi questo link:\n" + window.location.href);
+      }
+    });
 
-    // --- Avvio ---
-    (async function init() {
-      await loadWords();
+    document.getElementById("nicknameInput").addEventListener("input", (e) => {
+      sendToHost({ type: "UPDATE_PLAYER", name: e.target.value });
+    });
+
+    document.getElementById("pickRedBtn").addEventListener("click", () => {
+      sendToHost({ type: "UPDATE_PLAYER", team: "red" });
+    });
+
+    document.getElementById("pickBlueBtn").addEventListener("click", () => {
+      sendToHost({ type: "UPDATE_PLAYER", team: "blue" });
+    });
+
+    document.getElementById("spyCheckbox").addEventListener("change", (e) => {
+      sendToHost({ type: "UPDATE_PLAYER", isSpymaster: e.target.checked });
+    });
+
+    document.getElementById("readyBtn").addEventListener("click", () => {
+      const nick = document.getElementById("nicknameInput").value.trim();
+      if (!nick) {
+        alert("Inserisci prima un nickname!");
+        document.getElementById("nicknameInput").focus();
+        return;
+      }
+      sendToHost({ type: "TOGGLE_READY" });
+    });
+
+    document.getElementById("shuffleTeamsBtn").addEventListener("click", () => {
+      sendToHost({ type: "SHUFFLE_TEAMS" });
+    });
+
+    // Modal impostazioni dalla Lobby (solo Host)
+    document.getElementById("editSettingsBtn").addEventListener("click", () => {
+      const s = state.settings;
+      document.getElementById("mTitle").value = s.title;
+      document.getElementById("mGrid").value = s.grid;
+      document.getElementById("mAssassins").value = String(s.assassins);
+      document.getElementById("mStartTeam").value = s.startTeam;
+      document.getElementById("mTimer").value = String(s.timerDuration);
+      document.getElementById("mMinPlayers").value = String(s.minPlayers);
+      document.getElementById("mCountdown").value = String(s.countdownSec);
+      document.getElementById("mNoRepeats").checked = s.noRepeats;
+      document.getElementById("mAutoTimer").checked = s.autoTimer;
+      document.getElementById("settingsModal").classList.remove("hidden");
+    });
+
+    document.getElementById("cancelModalBtn").addEventListener("click", () => {
+      document.getElementById("settingsModal").classList.add("hidden");
+    });
+
+    document.getElementById("saveModalBtn").addEventListener("click", () => {
+      sendToHost({
+        type: "UPDATE_SETTINGS",
+        settings: {
+          title: document.getElementById("mTitle").value.trim() || "Nome in Codice",
+          grid: document.getElementById("mGrid").value,
+          assassins: parseInt(document.getElementById("mAssassins").value, 10),
+          startTeam: document.getElementById("mStartTeam").value,
+          timerDuration: parseInt(document.getElementById("mTimer").value, 10),
+          minPlayers: parseInt(document.getElementById("mMinPlayers").value, 10),
+          countdownSec: parseInt(document.getElementById("mCountdown").value, 10),
+          noRepeats: document.getElementById("mNoRepeats").checked,
+          autoTimer: document.getElementById("mAutoTimer").checked
+        }
+      });
+      document.getElementById("settingsModal").classList.add("hidden");
+    });
+
+    document.getElementById("modeBtn").addEventListener("click", () => {
+      if (!spymasterMode && !confirm("Attivare la Vista Capo Squadra? Vedrai tutti i colori segreti!")) return;
+      spymasterMode = !spymasterMode;
+      renderGame();
+    });
+
+    document.getElementById("backToLobbyBtn").addEventListener("click", () => {
+      if (confirm("Tornare alla pagina di benvenuto per iniziare una nuova partita?")) {
+        sendToHost({ type: "BACK_TO_LOBBY" });
+      }
+    });
+
+    document.getElementById("passTurnBtn").addEventListener("click", () => sendToHost({ type: "PASS_TURN" }));
+    document.getElementById("undoBtn").addEventListener("click", () => sendToHost({ type: "UNDO" }));
+    document.getElementById("timerSelect").addEventListener("change", (e) => {
+      sendToHost({ type: "TIMER_SET", seconds: e.target.value });
+    });
+    document.getElementById("timerToggleBtn").addEventListener("click", () => sendToHost({ type: "TIMER_TOGGLE" }));
+    document.getElementById("timerResetBtn").addEventListener("click", () => sendToHost({ type: "TIMER_RESET" }));
+
+    // --- Avvio automatico se c'è ?stanza= nell'URL ---
+    (function init() {
       const params = new URLSearchParams(window.location.search);
-      const urlSeed = params.get("codice");
-      startGame(urlSeed || generateRandomCode());
+      const urlRoom = params.get("stanza");
+      if (urlRoom) {
+        document.getElementById("joinCodeInput").value = urlRoom.toUpperCase();
+        joinRoom(urlRoom);
+      }
     })();
   </script>
 </body>
