@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nome in Codice — Edizione Laurea</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-light: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --red: #dc2626;
+      --red-dark: #991b1b;
+      --blue: #2563eb;
+      --blue-dark: #1e40af;
+      --neutral: #d6c7a9;
+      --neutral-text: #3f3626;
+      --assassin: #111827;
+      --card-hidden: #f5efe6;
+      --card-hidden-text: #1e293b;
+      --accent: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Header & Controls */
+    header {
+      background: var(--surface);
+      padding: 12px 16px;
+      border-radius: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: 0.5px;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input[type="text"] {
+      background: var(--bg);
+      border: 1px solid var(--surface-light);
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      text-transform: uppercase;
+      width: 115px;
+      text-align: center;
+      letter-spacing: 1px;
+    }
+
+    button {
+      background: var(--surface-light);
+      color: var(--text);
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s, background 0.15s;
+    }
+
+    button:hover { opacity: 0.9; }
+    button:active { transform: scale(0.97); }
+    button.primary { background: var(--accent); color: #111827; }
+    button.spymaster-active { background: #7c3aed; color: #fff; }
+    button.danger { background: var(--red); }
+
+    /* Status & Timer Bar */
+    .status-bar {
+      background: var(--surface);
+      padding: 10px 16px;
+      border-radius: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .scoreboard {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .score-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.95rem;
+    }
+
+    .score-pill.red { background: rgba(220, 38, 38, 0.2); border: 2px solid var(--red); color: #fca5a5; }
+    .score-pill.blue { background: rgba(37, 99, 235, 0.2); border: 2px solid var(--blue); color: #93c5fd; }
+
+    .turn-indicator {
+      font-weight: 700;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .turn-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .turn-dot.red { background: var(--red); box-shadow: 0 0 10px var(--red); }
+    .turn-dot.blue { background: var(--blue); box-shadow: 0 0 10px var(--blue); }
+
+    /* Timer */
+    .timer-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg);
+      padding: 5px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-light);
+    }
+
+    .timer-display {
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+      font-size: 1.05rem;
+      min-width: 48px;
+      text-align: center;
+    }
+
+    .timer-display.warning { color: #f87171; animation: pulse 0.8s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    select {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--surface-light);
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 0.82rem;
+    }
+
+    /* Banners */
+    .banner {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-weight: 700;
+      text-align: center;
+      display: none;
+    }
+
+    .banner.show { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .banner.info { background: rgba(245, 158, 11, 0.15); border: 1px solid var(--accent); color: #fde68a; font-size: 0.88rem; }
+    .banner.win-red { background: var(--red); color: #fff; font-size: 1.1rem; }
+    .banner.win-blue { background: var(--blue); color: #fff; font-size: 1.1rem; }
+
+    /* 5x5 Board */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+
+    .card {
+      aspect-ratio: 16 / 10;
+      min-height: 76px;
+      border-radius: 10px;
+      background: var(--card-hidden);
+      color: var(--card-hidden-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8px;
+      font-weight: 800;
+      font-size: clamp(0.72rem, 1.8vw, 1.15rem);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      user-select: none;
+      position: relative;
+      border: 3px solid transparent;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.25);
+      transition: transform 0.12s, background 0.2s, opacity 0.2s;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      line-height: 1.15;
+    }
+
+    .card:hover { transform: translateY(-2px); }
+    .card:active { transform: translateY(1px); }
+
+    /* Revealed states (Tabellone) */
+    .card.revealed.red { background: var(--red); color: #fff; border-color: #fca5a5; }
+    .card.revealed.blue { background: var(--blue); color: #fff; border-color: #93c5fd; }
+    .card.revealed.neutral { background: var(--neutral); color: var(--neutral-text); border-color: #a8997c; }
+    .card.revealed.assassin { background: var(--assassin); color: #fff; border-color: #ef4444; }
+    .card.revealed.assassin::after {
+      content: "💀";
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      font-size: 0.85rem;
+    }
+
+    /* Spymaster view */
+    .board.spymaster .card.red { background: var(--red); color: #fff; }
+    .board.spymaster .card.blue { background: var(--blue); color: #fff; }
+    .board.spymaster .card.neutral { background: var(--neutral); color: var(--neutral-text); }
+    .board.spymaster .card.assassin { background: var(--assassin); color: #fff; border-color: #ef4444; }
+    .board.spymaster .card.assassin::after {
+      content: "💀";
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      font-size: 0.85rem;
+    }
+
+    /* In Spymaster view, tapping a card dims it to track guessed words */
+    .board.spymaster .card.marked {
+      opacity: 0.35;
+      text-decoration: line-through;
+    }
+
+    .footer-note {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-top: 4px;
+    }
+
+    /* Mobile tweaks to preserve 5x5 layout cleanly */
+    @media (max-width: 640px) {
+      body { padding: 8px; }
+      .board { gap: 5px; }
+      .card {
+        aspect-ratio: auto;
+        min-height: 62px;
+        padding: 4px;
+        font-size: 0.68rem;
+        border-radius: 7px;
+        border-width: 2px;
+      }
+      header, .status-bar { padding: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">🎓 NOME IN CODICE</div>
+      <div class="controls-row">
+        <input type="text" id="seedInput" maxlength="10" placeholder="CODICE" title="Codice partita condiviso" />
+        <button id="loadSeedBtn">Carica</button>
+        <button id="newGameBtn" class="primary">Nuova Partita</button>
+        <button id="copyLinkBtn">Copia Link</button>
+        <button id="modeBtn">Vista: Tabellone</button>
+      </div>
+    </header>
+
+    <div id="infoBanner" class="banner info"></div>
+    <div id="winBanner" class="banner"></div>
+
+    <div class="status-bar">
+      <div class="scoreboard">
+        <div class="score-pill red">ROSSI: <span id="redLeft">0</span></div>
+        <div class="score-pill blue">BLU: <span id="blueLeft">0</span></div>
+        <div class="turn-indicator">
+          <span id="turnDot" class="turn-dot red"></span>
+          <span id="turnText">Turno Rossi</span>
+        </div>
+        <button id="passTurnBtn">Passa Turno</button>
+        <button id="undoBtn" title="Annulla l'ultima carta scoperta">Annulla</button>
+      </div>
+
+      <div class="timer-box">
+        <select id="timerSelect" aria-label="Durata timer">
+          <option value="60">1:00</option>
+          <option value="90" selected>1:30</option>
+          <option value="120">2:00</option>
+          <option value="180">3:00</option>
+        </select>
+        <span id="timerDisplay" class="timer-display">01:30</span>
+        <button id="timerToggleBtn">Avvia</button>
+        <button id="timerResetBtn">Reset</button>
+      </div>
+    </div>
+
+    <main id="board" class="board" aria-label="Tabellone Nome in Codice"></main>
+
+    <p class="footer-note" id="footerNote">
+      Condividi il codice partita con i due Capi Squadra: dal loro telefono potranno attivare la "Vista Capo Squadra" per vedere la mappa segreta.
+    </p>
+  </div>
+
+  <script>
+    // Parole di riserva usate solo se parole.txt non è raggiungibile (es. apertura file locale senza server)
+    const FALLBACK_WORDS = [
+      "TESI","CORONA","SPRITZ","RELATORE","TIROCINIO","ESAME","APPUNTI","CAFFÈ",
+      "BIBLIOTECA","FUORICORSO","PROCLAMAZIONE","TOGA","PAPIRO","FESTA","CONFETTI",
+      "ALLORO","VOTO","LODE","MATRICOLA","APPELLO","SEGRETERIA","MENSA",
+      "COINQUILINI","PENDOLARE","SLIDE","BIBLIOGRAFIA","STAGE","ERASMUS","NOTTATA","LAUREA"
+    ];
+
+    let allWords = [];
+    let currentSeed = "";
+    let cards = []; // { word, role: 'red'|'blue'|'neutral'|'assassin', revealed: bool, marked: bool }
+    let currentTurn = "red";
+    let gameOver = false;
+    let spymasterMode = false;
+    let historyStack = [];
+
+    // --- Generatore pseudocasuale deterministico (stesso codice = stessa partita) ---
+    function cyrb128(str) {
+      let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
+      for (let i = 0, k; i < str.length; i++) {
+        k = str.charCodeAt(i);
+        h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
+        h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+        h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
+        h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+      }
+      h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+      h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+      h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
+      h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+      return (h1 ^ h2 ^ h3 ^ h4) >>> 0;
+    }
+
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function shuffleSeeded(array, rng) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function generateRandomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 5; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    // --- Caricamento parole.txt ---
+    async function loadWords() {
+      const infoBanner = document.getElementById("infoBanner");
+      try {
+        const res = await fetch("parole.txt?v=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) throw new Error("File non trovato");
+        const text = await res.text();
+        const parsed = [...new Set(
+          text.split(/\r?\n/).map(w => w.trim()).filter(w => w.length > 0)
+        )];
+
+        if (parsed.length < 25) {
+          showInfo(`Attenzione: parole.txt contiene solo ${parsed.length} parole (ne servono almeno 25). Aggiungo parole di esempio per completare la griglia.`);
+          allWords = [...parsed, ...FALLBACK_WORDS.filter(w => !parsed.includes(w))];
+        } else {
+          allWords = parsed;
+          infoBanner.classList.remove("show");
+        }
+      } catch (e) {
+        allWords = [...FALLBACK_WORDS];
+        showInfo("Modalità anteprima locale: parole.txt non caricato (su GitHub Pages verrà letto automaticamente). Uso le parole di esempio.");
+      }
+    }
+
+    function showInfo(msg) {
+      const el = document.getElementById("infoBanner");
+      el.textContent = msg;
+      el.classList.add("show");
+    }
+
+    // --- Inizializzazione Partita ---
+    function startGame(seed) {
+      currentSeed = (seed || generateRandomCode()).trim().toUpperCase();
+      document.getElementById("seedInput").value = currentSeed;
+
+      // Aggiorna URL senza ricaricare la pagina
+      const url = new URL(window.location.href);
+      url.searchParams.set("codice", currentSeed);
+      window.history.replaceState({}, "", url);
+
+      const rng = mulberry32(cyrb128(currentSeed));
+
+      const chosenWords = shuffleSeeded(allWords, rng).slice(0, 25);
+      const startingTeam = rng() < 0.5 ? "red" : "blue";
+      const secondTeam = startingTeam === "red" ? "blue" : "red";
+
+      const roles = [
+        ...Array(9).fill(startingTeam),
+        ...Array(8).fill(secondTeam),
+        ...Array(7).fill("neutral"),
+        "assassin"
+      ];
+      const shuffledRoles = shuffleSeeded(roles, rng);
+
+      cards = chosenWords.map((word, idx) => ({
+        word,
+        role: shuffledRoles[idx],
+        revealed: false,
+        marked: false
+      }));
+
+      currentTurn = startingTeam;
+      gameOver = false;
+      historyStack = [];
+      hideWinBanner();
+      resetTimer();
+      render();
+    }
+
+    // --- Rendering ---
+    function render() {
+      const boardEl = document.getElementById("board");
+      boardEl.className = spymasterMode ? "board spymaster" : "board";
+      boardEl.innerHTML = "";
+
+      cards.forEach((card, index) => {
+        const div = document.createElement("div");
+        div.className = "card";
+        div.textContent = card.word;
+
+        if (spymasterMode) {
+          div.classList.add(card.role);
+          if (card.marked || card.revealed) div.classList.add("marked");
+        } else if (card.revealed) {
+          div.classList.add("revealed", card.role);
+        }
+
+        div.addEventListener("click", () => handleCardClick(index));
+        boardEl.appendChild(div);
+      });
+
+      const redLeft = cards.filter(c => c.role === "red" && !c.revealed).length;
+      const blueLeft = cards.filter(c => c.role === "blue" && !c.revealed).length;
+
+      document.getElementById("redLeft").textContent = redLeft;
+      document.getElementById("blueLeft").textContent = blueLeft;
+
+      const turnDot = document.getElementById("turnDot");
+      const turnText = document.getElementById("turnText");
+      turnDot.className = `turn-dot ${currentTurn}`;
+      turnText.textContent = currentTurn === "red" ? "Turno Rossi" : "Turno Blu";
+
+      const modeBtn = document.getElementById("modeBtn");
+      modeBtn.textContent = spymasterMode ? "Vista: Capo Squadra" : "Vista: Tabellone";
+      modeBtn.className = spymasterMode ? "spymaster-active" : "";
+
+      document.getElementById("undoBtn").disabled = historyStack.length === 0 || spymasterMode;
+    }
+
+    function handleCardClick(index) {
+      const card = cards[index];
+
+      // In modalità Capo Squadra il click segna/desegna la parola come già uscita (solo in locale sul suo telefono)
+      if (spymasterMode) {
+        card.marked = !card.marked;
+        render();
+        return;
+      }
+
+      if (gameOver || card.revealed) return;
+
+      // Salva stato per Annulla
+      historyStack.push({ index, prevTurn: currentTurn });
+
+      card.revealed = true;
+
+      if (card.role === "assassin") {
+        gameOver = true;
+        const winner = currentTurn === "red" ? "blue" : "red";
+        showWinBanner(winner, "Assassino colpito! 💀");
+      } else {
+        const redLeft = cards.filter(c => c.role === "red" && !c.revealed).length;
+        const blueLeft = cards.filter(c => c.role === "blue" && !c.revealed).length;
+
+        if (redLeft === 0) {
+          gameOver = true;
+          showWinBanner("red", "Tutte le carte rosse trovate!");
+        } else if (blueLeft === 0) {
+          gameOver = true;
+          showWinBanner("blue", "Tutte le carte blu trovate!");
+        } else if (card.role !== currentTurn) {
+          currentTurn = currentTurn === "red" ? "blue" : "red";
+          resetTimer();
+        }
+      }
+
+      render();
+    }
+
+    function showWinBanner(winner, reason) {
+      const banner = document.getElementById("winBanner");
+      const label = winner === "red" ? "VINCE LA SQUADRA ROSSA! 🏆" : "VINCE LA SQUADRA BLU! 🏆";
+      banner.className = `banner show ${winner === "red" ? "win-red" : "win-blue"}`;
+      banner.innerHTML = `
+        <span>${label} (${reason})</span>
+        <button onclick="revealAllCards()">Mostra tutte le carte</button>
+      `;
+      stopTimer();
+    }
+
+    function hideWinBanner() {
+      const banner = document.getElementById("winBanner");
+      banner.className = "banner";
+      banner.innerHTML = "";
+    }
+
+    window.revealAllCards = function() {
+      cards.forEach(c => c.revealed = true);
+      render();
+    };
+
+    // --- Event Listeners Controlli ---
+    document.getElementById("newGameBtn").addEventListener("click", () => {
+      if (confirm("Vuoi iniziare una nuova partita con 25 nuove parole?")) {
+        startGame(generateRandomCode());
+      }
+    });
+
+    document.getElementById("loadSeedBtn").addEventListener("click", () => {
+      const val = document.getElementById("seedInput").value.trim();
+      if (val) startGame(val);
+    });
+
+    document.getElementById("seedInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const val = e.target.value.trim();
+        if (val) startGame(val);
+      }
+    });
+
+    document.getElementById("copyLinkBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        const btn = document.getElementById("copyLinkBtn");
+        const old = btn.textContent;
+        btn.textContent = "Copiato!";
+        setTimeout(() => btn.textContent = old, 1500);
+      } catch {
+        alert("Copia questo link:\n" + window.location.href);
+      }
+    });
+
+    document.getElementById("modeBtn").addEventListener("click", () => {
+      if (!spymasterMode) {
+        if (!confirm("Attivare la Vista Capo Squadra? Vedrai tutti i colori segreti (fallo solo se sei un Capo Squadra!).")) {
+          return;
+        }
+      }
+      spymasterMode = !spymasterMode;
+      render();
+    });
+
+    document.getElementById("passTurnBtn").addEventListener("click", () => {
+      if (gameOver) return;
+      currentTurn = currentTurn === "red" ? "blue" : "red";
+      resetTimer();
+      render();
+    });
+
+    document.getElementById("undoBtn").addEventListener("click", () => {
+      if (historyStack.length === 0) return;
+      const last = historyStack.pop();
+      cards[last.index].revealed = false;
+      currentTurn = last.prevTurn;
+      gameOver = false;
+      hideWinBanner();
+      render();
+    });
+
+    // --- Timer ---
+    let timerInterval = null;
+    let timeLeft = 90;
+
+    function updateTimerUI() {
+      const m = String(Math.floor(timeLeft / 60)).padStart(2, "0");
+      const s = String(timeLeft % 60).padStart(2, "0");
+      const display = document.getElementById("timerDisplay");
+      display.textContent = `${m}:${s}`;
+      display.classList.toggle("warning", timeLeft <= 10 && timeLeft > 0);
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 880;
+        gain.gain.value = 0.2;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.4);
+      } catch {}
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      document.getElementById("timerToggleBtn").textContent = "Avvia";
+    }
+
+    function resetTimer() {
+      stopTimer();
+      timeLeft = parseInt(document.getElementById("timerSelect").value, 10);
+      updateTimerUI();
+    }
+
+    document.getElementById("timerSelect").addEventListener("change", resetTimer);
+
+    document.getElementById("timerToggleBtn").addEventListener("click", () => {
+      if (timerInterval) {
+        stopTimer();
+      } else {
+        if (timeLeft <= 0) resetTimer();
+        document.getElementById("timerToggleBtn").textContent = "Pausa";
+        timerInterval = setInterval(() => {
+          timeLeft--;
+          updateTimerUI();
+          if (timeLeft <= 0) {
+            stopTimer();
+            playBeep();
+          }
+        }, 1000);
+      }
+    });
+
+    document.getElementById("timerResetBtn").addEventListener("click", resetTimer);
+
+    // --- Avvio ---
+    (async function init() {
+      await loadWords();
+      const params = new URLSearchParams(window.location.search);
+      const urlSeed = params.get("codice");
+      startGame(urlSeed || generateRandomCode());
+    })();
+  </script>
+</body>
+</html>
