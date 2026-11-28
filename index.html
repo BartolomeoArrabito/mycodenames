@@ -17,9 +17,9 @@
       --blue: #2563eb;
       --blue-soft: rgba(37, 99, 235, 0.18);
       --green: #16a34a;
-      --neutral: #d6c7a9;
-      --neutral-text: #3f3626;
-      --assassin: #111827;
+      --neutral: #64748b;
+      --neutral-text: #f1f5f9;
+      --assassin: #090d16;
       --card-hidden: #f5efe6;
       --card-hidden-text: #1e293b;
       --accent: #f59e0b;
@@ -70,11 +70,10 @@
     }
     button:hover:not(:disabled) { opacity: 0.92; }
     button:active:not(:disabled) { transform: scale(0.97); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
 
     button.primary { background: var(--accent); color: #111827; }
     button.success { background: var(--green); color: #fff; }
-    button.spymaster-active { background: #7c3aed; color: #fff; }
 
     input[type="text"], select {
       background: var(--bg);
@@ -215,11 +214,7 @@
       color: var(--muted);
     }
 
-    .settings-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
+    .settings-chips { display: flex; flex-wrap: wrap; gap: 8px; }
     .settings-chip {
       background: var(--surface);
       color: var(--text);
@@ -240,11 +235,7 @@
       .lobby-grid { grid-template-columns: 1fr; }
     }
 
-    .profile-box {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
+    .profile-box { display: flex; flex-direction: column; gap: 14px; }
 
     .team-picker {
       display: grid;
@@ -261,38 +252,14 @@
       font-weight: 800;
       cursor: pointer;
     }
-    .team-choice.selected-red {
-      background: var(--red-soft);
-      border-color: var(--red);
-      color: #fca5a5;
-    }
-    .team-choice.selected-blue {
-      background: var(--blue-soft);
-      border-color: var(--blue);
-      color: #93c5fd;
-    }
+    .team-choice.selected-red { background: var(--red-soft); border-color: var(--red); color: #fca5a5; }
+    .team-choice.selected-blue { background: var(--blue-soft); border-color: var(--blue); color: #93c5fd; }
 
-    .ready-btn {
-      padding: 13px;
-      font-size: 1rem;
-      border-radius: 10px;
-      width: 100%;
-    }
-    .ready-btn.is-ready {
-      background: #14532d;
-      border: 2px solid #22c55e;
-      color: #bbf7d0;
-    }
+    .ready-btn { padding: 13px; font-size: 1rem; border-radius: 10px; width: 100%; }
+    .ready-btn.is-ready { background: #14532d; border: 2px solid #22c55e; color: #bbf7d0; }
 
-    .teams-preview {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    @media (max-width: 500px) {
-      .teams-preview { grid-template-columns: 1fr; }
-    }
+    .teams-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 500px) { .teams-preview { grid-template-columns: 1fr; } }
 
     .team-col {
       background: var(--bg);
@@ -358,7 +325,7 @@
       font-size: 1.05rem;
     }
 
-    /* ===== 3. PARTITA ===== */
+    /* ===== 3. SCHERMATA PARTITA ===== */
     header {
       background: var(--surface);
       padding: 12px 16px;
@@ -371,8 +338,18 @@
       border: 1px solid rgba(255,255,255,0.08);
     }
 
-    .brand { font-weight: 800; font-size: 1.1rem; }
+    .brand { font-weight: 800; font-size: 1.08rem; }
     .controls-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .my-role-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.84rem;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .my-role-pill.red { background: var(--red-soft); border-color: var(--red); color: #fca5a5; }
+    .my-role-pill.blue { background: var(--blue-soft); border-color: var(--blue); color: #93c5fd; }
 
     .status-bar {
       background: var(--surface);
@@ -408,6 +385,90 @@
     .turn-dot.red { background: var(--red); box-shadow: 0 0 10px var(--red); }
     .turn-dot.blue { background: var(--blue); box-shadow: 0 0 10px var(--blue); }
 
+    /* Barra Indizio */
+    .clue-panel {
+      background: var(--surface);
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 2px solid var(--surface-light);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .clue-panel.turn-red { border-color: var(--red); }
+    .clue-panel.turn-blue { border-color: var(--blue); }
+
+    .clue-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .clue-form input[type="text"] {
+      flex: 1;
+      min-width: 180px;
+      text-transform: uppercase;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+    }
+    .clue-form select {
+      width: 120px;
+      font-weight: 800;
+    }
+
+    .clue-active-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .clue-display {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .clue-word-badge {
+      background: var(--bg);
+      border: 2px solid var(--accent);
+      color: #fde68a;
+      padding: 6px 14px;
+      border-radius: 10px;
+      font-size: 1.2rem;
+      font-weight: 900;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .clue-num-badge {
+      background: var(--accent);
+      color: #111827;
+      padding: 6px 13px;
+      border-radius: 10px;
+      font-size: 1.2rem;
+      font-weight: 900;
+    }
+
+    .guesses-left-pill {
+      background: rgba(255,255,255,0.08);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+
+    .clue-wait-msg {
+      font-weight: 700;
+      font-size: 0.96rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Timer */
     .timer-box {
       display: flex;
       align-items: center;
@@ -449,6 +510,7 @@
     .banner.win-red { background: var(--red); color: #fff; font-size: 1.08rem; }
     .banner.win-blue { background: var(--blue); color: #fff; font-size: 1.08rem; }
 
+    /* Griglia */
     .board {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -481,12 +543,13 @@
       overflow-wrap: anywhere;
       line-height: 1.15;
     }
-    .card:hover { transform: translateY(-2px); }
-    .card:active { transform: translateY(1px); }
+    .board:not(.locked) .card:not(.revealed):hover { transform: translateY(-2px); border-color: var(--accent); }
+    .board:not(.locked) .card:not(.revealed):active { transform: translateY(1px); }
+    .board.locked .card { cursor: default; }
 
     .card.revealed.red { background: var(--red); color: #fff; border-color: #fca5a5; }
     .card.revealed.blue { background: var(--blue); color: #fff; border-color: #93c5fd; }
-    .card.revealed.neutral { background: var(--neutral); color: var(--neutral-text); border-color: #a8997c; }
+    .card.revealed.neutral { background: var(--neutral); color: var(--neutral-text); border-color: #94a3b8; }
     .card.revealed.assassin { background: var(--assassin); color: #fff; border-color: #ef4444; }
     .card.revealed.assassin::after,
     .board.spymaster .card.assassin::after {
@@ -505,7 +568,7 @@
 
     .muted-note { color: var(--muted); font-size: 0.84rem; }
 
-    /* Modal modifica impostazioni in Lobby */
+    /* Modal impostazioni */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -548,7 +611,7 @@
   <div class="container">
     <div id="globalBanner" class="banner"></div>
 
-    <!-- ===== 1. SCHERMATA INIZIALE (IMPOSTAZIONI + CREA / ENTRA) ===== -->
+    <!-- ===== 1. SCHERMATA INIZIALE ===== -->
     <section id="startScreen" class="panel start-card">
       <div class="start-header">
         <h1>🎓 Nome in Codice</h1>
@@ -606,9 +669,8 @@
           <div>
             <label class="field-label" for="cfgMinPlayers">Minimo giocatori per partire</label>
             <select id="cfgMinPlayers">
-              <option value="1">1 (Modalità test)</option>
-              <option value="2" selected>2 giocatori</option>
-              <option value="4">4 giocatori (2 vs 2)</option>
+              <option value="2" selected>2 giocatori (1 vs 1)</option>
+              <option value="4">4 giocatori (2 vs 2 — consigliato)</option>
             </select>
           </div>
 
@@ -629,7 +691,7 @@
 
         <label class="check-row">
           <input type="checkbox" id="cfgAutoTimer" />
-          <span><strong>Avvia il timer automaticamente</strong> all'inizio di ogni turno</span>
+          <span><strong>Avvia il timer automaticamente</strong> quando inizia la fase di risposta</span>
         </label>
       </div>
 
@@ -659,7 +721,6 @@
         </div>
       </div>
 
-      <!-- Riepilogo impostazioni attive -->
       <div class="settings-summary">
         <div class="settings-chips" id="lobbySettingsChips"></div>
         <button id="editSettingsBtn" class="hidden" style="padding: 6px 10px; font-size: 0.8rem;">⚙️ Modifica Impostazioni</button>
@@ -686,7 +747,7 @@
 
           <label class="check-row">
             <input type="checkbox" id="spyCheckbox" style="accent-color: #7c3aed;" />
-            <span>Gioco come <strong>Capo Squadra</strong> (vedrò i colori segreti)</span>
+            <span>Mi propongo come <strong>Capo Squadra 👑</strong> (1 per squadra; se manca, viene scelto a caso all'avvio)</span>
           </label>
 
           <button id="readyBtn" class="success ready-btn">Sono pronto</button>
@@ -732,8 +793,8 @@
       <header>
         <div class="brand">🎓 <span id="gameTitleText">NOME IN CODICE</span> <span class="muted-note" id="gameRoomTag"></span></div>
         <div class="controls-row">
-          <button id="modeBtn">Vista: Tabellone</button>
-          <button id="backToLobbyBtn" class="primary">Torna alla Lobby</button>
+          <span id="myRolePill" class="my-role-pill"></span>
+          <button id="backToLobbyBtn" class="primary hidden">Torna alla Lobby</button>
         </div>
       </header>
 
@@ -747,8 +808,6 @@
             <span id="turnDot" class="turn-dot red"></span>
             <span id="turnText">Turno Rossi</span>
           </div>
-          <button id="passTurnBtn">Passa Turno</button>
-          <button id="undoBtn">Annulla</button>
         </div>
 
         <div id="timerBox" class="timer-box">
@@ -762,6 +821,49 @@
           <span id="timerDisplay" class="timer-display">01:30</span>
           <button id="timerToggleBtn">Avvia</button>
           <button id="timerResetBtn">Reset</button>
+        </div>
+      </div>
+
+      <!-- Pannello Indizio & Fase Turno -->
+      <div id="cluePanel" class="clue-panel">
+        <!-- 1. Form visibile SOLO al Capo Squadra del team di turno durante la fase indizio -->
+        <div id="clueInputArea" class="hidden">
+          <div class="field-label" style="color: #fde68a; margin-bottom: 8px;">
+            👑 È il tuo turno! Inserisci la parola indizio e il numero di parole da trovare (1–10):
+          </div>
+          <div class="clue-form">
+            <input type="text" id="clueWordInput" maxlength="24" placeholder="Scrivi 1 parola indizio..." />
+            <select id="clueNumberSelect" aria-label="Numero parole">
+              <option value="1">1 parola</option>
+              <option value="2">2 parole</option>
+              <option value="3">3 parole</option>
+              <option value="4">4 parole</option>
+              <option value="5">5 parole</option>
+              <option value="6">6 parole</option>
+              <option value="7">7 parole</option>
+              <option value="8">8 parole</option>
+              <option value="9">9 parole</option>
+              <option value="10">10 parole</option>
+            </select>
+            <button id="submitClueBtn" class="primary">Conferma Indizio</button>
+          </div>
+        </div>
+
+        <!-- 2. Messaggio di attesa durante la fase indizio per tutti gli altri -->
+        <div id="clueWaitArea" class="clue-wait-msg hidden"></div>
+
+        <!-- 3. Indizio confermato durante la fase di scelta parole -->
+        <div id="clueActiveArea" class="clue-active-box hidden">
+          <div class="clue-display">
+            <span id="clueTeamLabel" style="font-weight: 800;">INDIZIO:</span>
+            <span id="clueWordDisplay" class="clue-word-badge">---</span>
+            <span id="clueNumberDisplay" class="clue-num-badge">0</span>
+            <span id="guessesLeftBadge" class="guesses-left-pill">Tentativi rimasti: 0</span>
+          </div>
+          <div class="controls-row">
+            <span id="turnActionHint" class="muted-note"></span>
+            <button id="passTurnBtn" class="primary hidden">Termina Turno</button>
+          </div>
         </div>
       </div>
 
@@ -816,8 +918,7 @@
         <div>
           <label class="field-label" for="mMinPlayers">Minimo giocatori</label>
           <select id="mMinPlayers">
-            <option value="1">1 (Modalità test)</option>
-            <option value="2">2 giocatori</option>
+            <option value="2">2 giocatori (1 vs 1)</option>
             <option value="4">4 giocatori (2 vs 2)</option>
           </select>
         </div>
@@ -836,7 +937,7 @@
       </label>
       <label class="check-row">
         <input type="checkbox" id="mAutoTimer" />
-        <span><strong>Avvia il timer automaticamente</strong> ad ogni turno</span>
+        <span><strong>Avvia il timer automaticamente</strong> nella fase di risposta</span>
       </label>
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;">
         <button id="cancelModalBtn">Annulla</button>
@@ -871,13 +972,9 @@
     let allWords = [];
     let usedWords = new Set();
 
-    // UI locale
-    let spymasterMode = false;
-    let lastPhase = "start";
-
     // Stato condiviso
     let state = {
-      phase: "lobby",
+      phase: "lobby", // 'lobby' | 'playing'
       settings: {
         title: "Nome in Codice — Laurea",
         grid: "5x5",
@@ -889,14 +986,16 @@
         noRepeats: true,
         autoTimer: false
       },
-      players: [],
+      players: [], // { id, name, team: 'red'|'blue', isSpymaster: bool, ready: bool }
       countdown: null,
-      cards: [],
+      cards: [],   // { word, role: 'red'|'blue'|'neutral'|'assassin', revealed: bool }
       currentTurn: "red",
+      turnPhase: "clue", // 'clue' | 'guess'
+      clue: null,        // { word, number, guessesLeft }
+      lastEventMsg: "",
       gameOver: false,
       winner: null,
       winReason: "",
-      historyStack: [],
       timeLeft: 90,
       timerRunning: false
     };
@@ -966,6 +1065,21 @@
       };
     }
 
+    function canPlayerGuess(player) {
+      if (!player || state.phase !== "playing" || state.gameOver) return false;
+      if (state.turnPhase !== "guess" || player.team !== state.currentTurn) return false;
+      const teamMembers = state.players.filter(p => p.team === state.currentTurn);
+      // In partita normale cliccano solo gli agenti (non il Capo Squadra);
+      // se una squadra ha 1 solo giocatore (es. test 1v1), gli permettiamo di cliccare per non bloccare il gioco.
+      if (teamMembers.length === 1) return true;
+      return !player.isSpymaster;
+    }
+
+    function canPlayerGiveClue(player) {
+      if (!player || state.phase !== "playing" || state.gameOver) return false;
+      return state.turnPhase === "clue" && player.team === state.currentTurn && player.isSpymaster;
+    }
+
     // --- Caricamento parole.txt (Host) ---
     async function loadWords() {
       try {
@@ -1016,14 +1130,13 @@
         document.getElementById("nicknameInput").value = "Giocatore 1";
         document.getElementById("roleBadge").textContent = "Sei l'organizzatore (Host) — tieni questa pagina aperta";
         document.getElementById("editSettingsBtn").classList.remove("hidden");
+        document.getElementById("backToLobbyBtn").classList.remove("hidden");
         enterLobbyView();
         renderAll();
       });
 
       peer.on("connection", (conn) => {
-        conn.on("open", () => {
-          guestConns.set(conn.peer, conn);
-        });
+        conn.on("open", () => guestConns.set(conn.peer, conn));
         conn.on("data", (msg) => handleHostMessage(conn.peer, msg));
         conn.on("close", () => {
           guestConns.delete(conn.peer);
@@ -1034,11 +1147,8 @@
       });
 
       peer.on("error", (err) => {
-        if (err.type === "unavailable-id") {
-          createRoom(generateCode());
-        } else {
-          showBanner("Errore di connessione: " + err.type, "error");
-        }
+        if (err.type === "unavailable-id") createRoom(generateCode());
+        else showBanner("Errore di connessione: " + err.type, "error");
       });
     }
 
@@ -1136,17 +1246,33 @@
 
         case "UPDATE_PLAYER": {
           const p = state.players.find(pl => pl.id === senderId);
-          if (!p || p.ready) return;
+          if (!p || p.ready || state.phase !== "lobby") return;
           if (typeof msg.name === "string") p.name = msg.name.slice(0, 18);
-          if (msg.team === "red" || msg.team === "blue") p.team = msg.team;
-          if (typeof msg.isSpymaster === "boolean") p.isSpymaster = msg.isSpymaster;
+          if (msg.team === "red" || msg.team === "blue") {
+            if (p.team !== msg.team) {
+              p.team = msg.team;
+              // Se nell'altra squadra c'è già un Capo, rimuovi lo status al cambio squadra
+              if (p.isSpymaster && state.players.some(o => o.id !== p.id && o.team === p.team && o.isSpymaster)) {
+                p.isSpymaster = false;
+              }
+            }
+          }
+          if (typeof msg.isSpymaster === "boolean") {
+            if (msg.isSpymaster) {
+              // Massimo 1 Capo per squadra: rimuove la spunta a eventuali altri nella stessa squadra
+              state.players.forEach(o => {
+                if (o.team === p.team && o.id !== p.id) o.isSpymaster = false;
+              });
+            }
+            p.isSpymaster = msg.isSpymaster;
+          }
           broadcastState();
           break;
         }
 
         case "TOGGLE_READY": {
           const p = state.players.find(pl => pl.id === senderId);
-          if (!p) return;
+          if (!p || state.phase !== "lobby") return;
           if (!p.ready && (!p.name || !p.name.trim())) return;
           p.ready = !p.ready;
           checkReadyStatus();
@@ -1161,6 +1287,7 @@
           const half = Math.ceil(shuffled.length / 2);
           shuffled.forEach((p, idx) => {
             p.team = idx < half ? "red" : "blue";
+            p.isSpymaster = false;
             p.ready = false;
           });
           broadcastState();
@@ -1176,18 +1303,37 @@
           break;
         }
 
+        case "SUBMIT_CLUE": {
+          const sender = state.players.find(p => p.id === senderId);
+          if (!canPlayerGiveClue(sender)) return;
+
+          const word = String(msg.word || "").trim().toUpperCase().slice(0, 24);
+          const num = parseInt(msg.number, 10);
+          if (!word || isNaN(num) || num < 1 || num > 10) return;
+
+          state.clue = { word, number: num, guessesLeft: num };
+          state.turnPhase = "guess";
+          state.lastEventMsg = "";
+          resetHostTimer(state.settings.autoTimer);
+          broadcastState();
+          break;
+        }
+
         case "REVEAL_CARD": {
-          if (state.phase !== "playing" || state.gameOver) return;
+          const sender = state.players.find(p => p.id === senderId);
+          if (!canPlayerGuess(sender)) return;
+          if (!state.clue || state.clue.guessesLeft <= 0) return;
+
           const card = state.cards[msg.index];
           if (!card || card.revealed) return;
 
-          state.historyStack.push({ index: msg.index, prevTurn: state.currentTurn });
           card.revealed = true;
+          state.clue.guessesLeft--;
 
           if (card.role === "assassin") {
             state.gameOver = true;
             state.winner = state.currentTurn === "red" ? "blue" : "red";
-            state.winReason = "Assassino colpito! 💀";
+            state.winReason = `Parola nera ("${card.word}") selezionata! 💀`;
             stopHostTimer();
           } else {
             const redLeft = state.cards.filter(c => c.role === "red" && !c.revealed).length;
@@ -1196,16 +1342,20 @@
             if (redLeft === 0) {
               state.gameOver = true;
               state.winner = "red";
-              state.winReason = "Tutte le carte rosse trovate!";
+              state.winReason = "Tutte le parole rosse trovate!";
               stopHostTimer();
             } else if (blueLeft === 0) {
               state.gameOver = true;
               state.winner = "blue";
-              state.winReason = "Tutte le carte blu trovate!";
+              state.winReason = "Tutte le parole blu trovate!";
               stopHostTimer();
             } else if (card.role !== state.currentTurn) {
-              state.currentTurn = state.currentTurn === "red" ? "blue" : "red";
-              resetHostTimer(state.settings.autoTimer);
+              // Errore: parola avversaria o parola grigia -> fine turno immediata
+              const tipo = card.role === "neutral" ? "una parola grigia" : "una parola della squadra avversaria";
+              switchTurn(`Turno terminato: selezionata ${tipo} ("${card.word}").`);
+            } else if (state.clue.guessesLeft <= 0) {
+              // Raggiunto il numero massimo di parole cliccabili
+              switchTurn("Turno completato: raggiunto il numero massimo di scelte.");
             }
           }
           broadcastState();
@@ -1213,33 +1363,22 @@
         }
 
         case "PASS_TURN": {
-          if (state.phase !== "playing" || state.gameOver) return;
-          state.currentTurn = state.currentTurn === "red" ? "blue" : "red";
-          resetHostTimer(state.settings.autoTimer);
-          broadcastState();
-          break;
-        }
-
-        case "UNDO": {
-          if (state.phase !== "playing" || state.historyStack.length === 0) return;
-          const last = state.historyStack.pop();
-          state.cards[last.index].revealed = false;
-          state.currentTurn = last.prevTurn;
-          state.gameOver = false;
-          state.winner = null;
-          state.winReason = "";
+          const sender = state.players.find(p => p.id === senderId);
+          if (!canPlayerGuess(sender)) return;
+          switchTurn("La squadra ha deciso di passare il turno.");
           broadcastState();
           break;
         }
 
         case "REVEAL_ALL": {
-          if (state.phase !== "playing") return;
+          if (state.phase !== "playing" || !state.gameOver) return;
           state.cards.forEach(c => c.revealed = true);
           broadcastState();
           break;
         }
 
         case "BACK_TO_LOBBY": {
+          if (senderId !== myId) return; // solo Host
           stopHostTimer();
           cancelCountdown();
           state.phase = "lobby";
@@ -1249,6 +1388,7 @@
         }
 
         case "TIMER_SET": {
+          if (senderId !== myId) return;
           state.settings.timerDuration = parseInt(msg.seconds, 10) || 90;
           resetHostTimer(false);
           broadcastState();
@@ -1256,6 +1396,8 @@
         }
 
         case "TIMER_TOGGLE": {
+          const sender = state.players.find(p => p.id === senderId);
+          if (senderId !== myId && (!sender || sender.team !== state.currentTurn)) return;
           if (state.settings.timerDuration <= 0) return;
           if (state.timerRunning) stopHostTimer();
           else startHostTimer();
@@ -1264,11 +1406,20 @@
         }
 
         case "TIMER_RESET": {
+          if (senderId !== myId) return;
           resetHostTimer(false);
           broadcastState();
           break;
         }
       }
+    }
+
+    function switchTurn(eventMsg = "") {
+      state.currentTurn = state.currentTurn === "red" ? "blue" : "red";
+      state.turnPhase = "clue";
+      state.clue = null;
+      state.lastEventMsg = eventMsg;
+      resetHostTimer(false);
     }
 
     function startHostTimer() {
@@ -1296,9 +1447,7 @@
     function resetHostTimer(autoStart = false) {
       stopHostTimer();
       state.timeLeft = state.settings.timerDuration;
-      if (autoStart && state.settings.timerDuration > 0) {
-        startHostTimer();
-      }
+      if (autoStart && state.settings.timerDuration > 0) startHostTimer();
     }
 
     function cancelCountdown() {
@@ -1310,7 +1459,10 @@
     function checkReadyStatus() {
       if (state.phase !== "lobby") return;
       const minP = state.settings.minPlayers || 2;
-      const allReady = state.players.length >= minP && state.players.every(p => p.ready);
+      const redCount = state.players.filter(p => p.team === "red").length;
+      const blueCount = state.players.filter(p => p.team === "blue").length;
+      const bothTeamsHavePlayers = redCount >= 1 && blueCount >= 1;
+      const allReady = state.players.length >= minP && bothTeamsHavePlayers && state.players.every(p => p.ready);
 
       if (allReady && !countdownInterval) {
         if (state.settings.countdownSec === 0) {
@@ -1332,25 +1484,38 @@
       }
     }
 
+    function assignMandatorySpymasters() {
+      ["red", "blue"].forEach(team => {
+        const members = state.players.filter(p => p.team === team);
+        if (members.length === 0) return;
+        const chosen = members.filter(p => p.isSpymaster);
+
+        if (chosen.length === 0) {
+          // Nessun Capo scelto in questa squadra -> assegnazione automatica casuale
+          const picked = members[Math.floor(Math.random() * members.length)];
+          picked.isSpymaster = true;
+        } else if (chosen.length > 1) {
+          // Garantisce esattamente 1 Capo per squadra
+          const keep = chosen[Math.floor(Math.random() * chosen.length)];
+          members.forEach(m => m.isSpymaster = (m.id === keep.id));
+        }
+      });
+    }
+
     function startNewGameOnHost() {
+      assignMandatorySpymasters();
+
       const cfg = GRID_CONFIGS[state.settings.grid] || GRID_CONFIGS["5x5"];
 
-      // Selezione parole evitando ripetizioni se l'opzione è attiva
       let pool = allWords;
       if (state.settings.noRepeats) {
         const fresh = allWords.filter(w => !usedWords.has(w));
-        if (fresh.length >= cfg.total) {
-          pool = fresh;
-        } else {
-          usedWords.clear();
-          pool = allWords;
-        }
+        if (fresh.length >= cfg.total) pool = fresh;
+        else { usedWords.clear(); pool = allWords; }
       }
 
       const chosenWords = shuffle(pool).slice(0, cfg.total);
-      if (state.settings.noRepeats) {
-        chosenWords.forEach(w => usedWords.add(w));
-      }
+      if (state.settings.noRepeats) chosenWords.forEach(w => usedWords.add(w));
 
       let startingTeam = state.settings.startTeam;
       if (startingTeam !== "red" && startingTeam !== "blue") {
@@ -1373,12 +1538,14 @@
         revealed: false
       }));
       state.currentTurn = startingTeam;
+      state.turnPhase = "clue";
+      state.clue = null;
+      state.lastEventMsg = "";
       state.gameOver = false;
       state.winner = null;
       state.winReason = "";
-      state.historyStack = [];
       state.phase = "playing";
-      resetHostTimer(state.settings.autoTimer);
+      resetHostTimer(false);
       broadcastState();
     }
 
@@ -1394,11 +1561,6 @@
       const gameEl = document.getElementById("gameScreen");
       const me = state.players.find(p => p.id === myId);
 
-      if (lastPhase !== "playing" && state.phase === "playing" && me) {
-        spymasterMode = !!me.isSpymaster;
-      }
-      lastPhase = state.phase;
-
       if (state.phase === "lobby") {
         lobbyEl.classList.remove("hidden");
         gameEl.classList.add("hidden");
@@ -1406,7 +1568,7 @@
       } else {
         lobbyEl.classList.add("hidden");
         gameEl.classList.remove("hidden");
-        renderGame();
+        renderGame(me);
       }
     }
 
@@ -1414,7 +1576,6 @@
       const s = state.settings;
       document.getElementById("lobbyTitle").textContent = `🎓 ${s.title}`;
 
-      // Riepilogo impostazioni visibile a tutti
       const startMap = { random: "Inizio casuale", red: "Iniziano i Rossi", blue: "Iniziano i Blu" };
       const timerLabel = s.timerDuration > 0
         ? `Timer ${Math.floor(s.timerDuration / 60)}:${String(s.timerDuration % 60).padStart(2, "0")}${s.autoTimer ? " (auto)" : ""}`
@@ -1487,9 +1648,14 @@
       document.getElementById("readyCounterText").textContent = `Pronti: ${readyCount} / ${state.players.length}`;
 
       const minP = s.minPlayers || 2;
-      document.getElementById("startHint").textContent = state.players.length < minP
-        ? `Servono almeno ${minP} giocatori connessi per avviare.`
-        : `La partita parte appena tutti premono "Sono pronto".`;
+      const hintEl = document.getElementById("startHint");
+      if (state.players.length < minP) {
+        hintEl.textContent = `Servono almeno ${minP} giocatori connessi per avviare.`;
+      } else if (redPlayers.length === 0 || bluePlayers.length === 0) {
+        hintEl.textContent = "Serve almeno 1 giocatore per squadra per poter iniziare.";
+      } else {
+        hintEl.textContent = `La partita parte appena tutti premono "Sono pronto".`;
+      }
 
       const cdBanner = document.getElementById("countdownBanner");
       if (state.countdown !== null) {
@@ -1500,13 +1666,92 @@
       }
     }
 
-    function renderGame() {
+    function renderGame(me) {
       const cfg = GRID_CONFIGS[state.settings.grid] || GRID_CONFIGS["5x5"];
       document.getElementById("gameTitleText").textContent = state.settings.title.toUpperCase();
 
+      // Badge ruolo personale (fisso in base al ruolo assegnato)
+      const myRolePill = document.getElementById("myRolePill");
+      const iAmSpymaster = !!(me && me.isSpymaster);
+      const iCanGuess = canPlayerGuess(me);
+      const iCanGiveClue = canPlayerGiveClue(me);
+
+      if (me) {
+        const teamLabel = me.team === "red" ? "🔴 Rossi" : "🔵 Blu";
+        const roleLabel = me.isSpymaster ? "👑 Capo Squadra" : "🕵️ Agente";
+        myRolePill.textContent = `${teamLabel} · ${roleLabel}`;
+        myRolePill.className = `my-role-pill ${me.team}`;
+      }
+
+      // Contatori & Turno
+      const redLeft = state.cards.filter(c => c.role === "red" && !c.revealed).length;
+      const blueLeft = state.cards.filter(c => c.role === "blue" && !c.revealed).length;
+      document.getElementById("redLeft").textContent = redLeft;
+      document.getElementById("blueLeft").textContent = blueLeft;
+
+      const turnTeamName = state.currentTurn === "red" ? "Rossi" : "Blu";
+      document.getElementById("turnDot").className = `turn-dot ${state.currentTurn}`;
+      document.getElementById("turnText").textContent = `Turno ${turnTeamName}`;
+
+      // Pannello Indizio / Fase Turno
+      const cluePanel = document.getElementById("cluePanel");
+      const clueInputArea = document.getElementById("clueInputArea");
+      const clueWaitArea = document.getElementById("clueWaitArea");
+      const clueActiveArea = document.getElementById("clueActiveArea");
+      const passTurnBtn = document.getElementById("passTurnBtn");
+
+      cluePanel.className = `clue-panel turn-${state.currentTurn}`;
+
+      if (state.gameOver) {
+        cluePanel.classList.add("hidden");
+      } else {
+        cluePanel.classList.remove("hidden");
+
+        if (state.turnPhase === "clue") {
+          clueActiveArea.classList.add("hidden");
+          if (iCanGiveClue) {
+            clueInputArea.classList.remove("hidden");
+            clueWaitArea.classList.add("hidden");
+          } else {
+            clueInputArea.classList.add("hidden");
+            clueWaitArea.classList.remove("hidden");
+            const activeSpy = state.players.find(p => p.team === state.currentTurn && p.isSpymaster);
+            const spyName = activeSpy ? activeSpy.name : `Capo ${turnTeamName}`;
+            const prefix = state.lastEventMsg ? `${state.lastEventMsg} — ` : "";
+            clueWaitArea.textContent = `⏳ ${prefix}${spyName} (Capo ${turnTeamName}) sta scegliendo l'indizio...`;
+          }
+        } else {
+          // Fase 'guess'
+          clueInputArea.classList.add("hidden");
+          clueWaitArea.classList.add("hidden");
+          clueActiveArea.classList.remove("hidden");
+
+          document.getElementById("clueTeamLabel").textContent = `INDIZIO ${turnTeamName.toUpperCase()}:`;
+          document.getElementById("clueWordDisplay").textContent = state.clue ? state.clue.word : "---";
+          document.getElementById("clueNumberDisplay").textContent = state.clue ? state.clue.number : "0";
+          document.getElementById("guessesLeftBadge").textContent = `Parole cliccabili rimaste: ${state.clue ? state.clue.guessesLeft : 0}`;
+
+          const hint = document.getElementById("turnActionHint");
+          if (iCanGuess) {
+            hint.textContent = "Tocca una parola sulla griglia oppure termina il turno.";
+            passTurnBtn.classList.remove("hidden");
+          } else if (me && me.team === state.currentTurn && me.isSpymaster) {
+            hint.textContent = "👀 La tua squadra sta indovinando...";
+            passTurnBtn.classList.add("hidden");
+          } else {
+            hint.textContent = `🔒 È il turno dei ${turnTeamName}: attendi il tuo turno.`;
+            passTurnBtn.classList.add("hidden");
+          }
+        }
+      }
+
+      // Griglia
       const boardEl = document.getElementById("board");
       boardEl.style.gridTemplateColumns = `repeat(${cfg.cols}, minmax(0, 1fr))`;
-      boardEl.className = spymasterMode ? "board spymaster" : "board";
+      const classes = ["board"];
+      if (iAmSpymaster) classes.push("spymaster");
+      if (!iCanGuess) classes.push("locked");
+      boardEl.className = classes.join(" ");
       boardEl.innerHTML = "";
 
       state.cards.forEach((card, idx) => {
@@ -1514,7 +1759,7 @@
         div.className = "card";
         div.textContent = card.word;
 
-        if (spymasterMode) {
+        if (iAmSpymaster) {
           div.classList.add(card.role);
           if (card.revealed) div.classList.add("revealed");
         } else if (card.revealed) {
@@ -1522,25 +1767,11 @@
         }
 
         div.addEventListener("click", () => {
-          if (spymasterMode) return;
+          if (!iCanGuess || card.revealed) return;
           sendToHost({ type: "REVEAL_CARD", index: idx });
         });
         boardEl.appendChild(div);
       });
-
-      const redLeft = state.cards.filter(c => c.role === "red" && !c.revealed).length;
-      const blueLeft = state.cards.filter(c => c.role === "blue" && !c.revealed).length;
-      document.getElementById("redLeft").textContent = redLeft;
-      document.getElementById("blueLeft").textContent = blueLeft;
-
-      document.getElementById("turnDot").className = `turn-dot ${state.currentTurn}`;
-      document.getElementById("turnText").textContent = state.currentTurn === "red" ? "Turno Rossi" : "Turno Blu";
-
-      const modeBtn = document.getElementById("modeBtn");
-      modeBtn.textContent = spymasterMode ? "Vista: Capo Squadra" : "Vista: Tabellone";
-      modeBtn.className = spymasterMode ? "spymaster-active" : "";
-
-      document.getElementById("undoBtn").disabled = state.historyStack.length === 0;
 
       // Timer
       const timerBox = document.getElementById("timerBox");
@@ -1548,7 +1779,12 @@
         timerBox.classList.add("hidden");
       } else {
         timerBox.classList.remove("hidden");
+        const canControlTimer = isHost || (me && me.team === state.currentTurn);
         document.getElementById("timerSelect").value = String(state.settings.timerDuration);
+        document.getElementById("timerSelect").disabled = !isHost;
+        document.getElementById("timerResetBtn").disabled = !isHost;
+        document.getElementById("timerToggleBtn").disabled = !canControlTimer;
+
         const m = String(Math.floor(state.timeLeft / 60)).padStart(2, "0");
         const s = String(state.timeLeft % 60).padStart(2, "0");
         const timerDisplay = document.getElementById("timerDisplay");
@@ -1563,7 +1799,7 @@
         const label = state.winner === "red" ? "VINCE LA SQUADRA ROSSA! 🏆" : "VINCE LA SQUADRA BLU! 🏆";
         winBanner.className = `banner show ${state.winner === "red" ? "win-red" : "win-blue"}`;
         winBanner.innerHTML = `
-          <span>${label} (${state.winReason})</span>
+          <span>${label} (${escapeHtml(state.winReason)})</span>
           <button onclick="sendToHost({ type: 'REVEAL_ALL' })">Mostra tutte le carte</button>
         `;
       } else {
@@ -1628,6 +1864,28 @@
       sendToHost({ type: "SHUFFLE_TEAMS" });
     });
 
+    // Invio indizio Capo Squadra
+    function submitClueAction() {
+      const wordEl = document.getElementById("clueWordInput");
+      const numEl = document.getElementById("clueNumberSelect");
+      const word = wordEl.value.trim();
+      if (!word) {
+        alert("Scrivi una parola indizio prima di confermare!");
+        wordEl.focus();
+        return;
+      }
+      sendToHost({ type: "SUBMIT_CLUE", word, number: parseInt(numEl.value, 10) });
+      wordEl.value = "";
+      numEl.value = "1";
+    }
+
+    document.getElementById("submitClueBtn").addEventListener("click", submitClueAction);
+    document.getElementById("clueWordInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") submitClueAction();
+    });
+
+    document.getElementById("passTurnBtn").addEventListener("click", () => sendToHost({ type: "PASS_TURN" }));
+
     // Modal impostazioni dalla Lobby (solo Host)
     document.getElementById("editSettingsBtn").addEventListener("click", () => {
       const s = state.settings;
@@ -1665,20 +1923,12 @@
       document.getElementById("settingsModal").classList.add("hidden");
     });
 
-    document.getElementById("modeBtn").addEventListener("click", () => {
-      if (!spymasterMode && !confirm("Attivare la Vista Capo Squadra? Vedrai tutti i colori segreti!")) return;
-      spymasterMode = !spymasterMode;
-      renderGame();
-    });
-
     document.getElementById("backToLobbyBtn").addEventListener("click", () => {
       if (confirm("Tornare alla pagina di benvenuto per iniziare una nuova partita?")) {
         sendToHost({ type: "BACK_TO_LOBBY" });
       }
     });
 
-    document.getElementById("passTurnBtn").addEventListener("click", () => sendToHost({ type: "PASS_TURN" }));
-    document.getElementById("undoBtn").addEventListener("click", () => sendToHost({ type: "UNDO" }));
     document.getElementById("timerSelect").addEventListener("change", (e) => {
       sendToHost({ type: "TIMER_SET", seconds: e.target.value });
     });
