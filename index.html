@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>Nome in Codice — Edizione Laurea</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
@@ -25,7 +25,7 @@
       --accent: #f59e0b;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     body {
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
@@ -35,7 +35,8 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 14px;
+      padding: 12px;
+      touch-action: manipulation;
     }
 
     .container {
@@ -50,7 +51,7 @@
 
     .panel {
       background: var(--surface);
-      padding: 18px;
+      padding: 16px;
       border-radius: 14px;
       border: 1px solid rgba(255,255,255,0.08);
     }
@@ -61,10 +62,10 @@
       background: var(--surface-light);
       color: var(--text);
       border: none;
-      padding: 9px 14px;
+      padding: 10px 14px;
       border-radius: 9px;
       font-weight: 700;
-      font-size: 0.9rem;
+      font-size: 0.92rem;
       cursor: pointer;
       transition: transform 0.1s, opacity 0.15s, background 0.15s;
     }
@@ -75,14 +76,15 @@
     button.primary { background: var(--accent); color: #111827; }
     button.success { background: var(--green); color: #fff; }
 
+    /* font-size 16px evita lo zoom automatico fastidioso su iPhone */
     input[type="text"], select {
       background: var(--bg);
       border: 2px solid var(--surface-light);
       color: var(--text);
-      padding: 9px 11px;
+      padding: 10px 12px;
       border-radius: 9px;
       font-weight: 600;
-      font-size: 0.92rem;
+      font-size: 16px;
       outline: none;
       transition: border-color 0.15s;
       width: 100%;
@@ -105,23 +107,23 @@
       align-items: center;
       gap: 10px;
       background: var(--bg);
-      padding: 9px 12px;
+      padding: 10px 12px;
       border-radius: 9px;
       border: 1px solid var(--surface-light);
       cursor: pointer;
       font-size: 0.88rem;
       user-select: none;
     }
-    .check-row input { width: 17px; height: 17px; accent-color: var(--accent); flex-shrink: 0; }
+    .check-row input { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
 
     /* ===== 1. SCHERMATA INIZIALE ===== */
     .start-card {
       max-width: 680px;
       width: 100%;
-      margin: 16px auto 0;
+      margin: 8px auto 0;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
     }
 
     .start-header {
@@ -130,7 +132,7 @@
       flex-direction: column;
       gap: 6px;
     }
-    .start-header p { color: var(--muted); font-size: 0.92rem; }
+    .start-header p { color: var(--muted); font-size: 0.9rem; }
 
     .settings-box {
       background: rgba(15, 23, 42, 0.55);
@@ -193,7 +195,7 @@
       align-items: center;
       gap: 8px;
       background: var(--bg);
-      padding: 6px 12px;
+      padding: 7px 12px;
       border-radius: 10px;
       border: 1px solid var(--surface-light);
       font-weight: 800;
@@ -214,14 +216,14 @@
       color: var(--muted);
     }
 
-    .settings-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .settings-chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .settings-chip {
       background: var(--surface);
       color: var(--text);
       padding: 4px 10px;
       border-radius: 999px;
       font-weight: 600;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       border: 1px solid rgba(255,255,255,0.08);
     }
 
@@ -269,7 +271,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      min-height: 150px;
+      min-height: 120px;
     }
     .team-col.red { border-top-color: var(--red); }
     .team-col.blue { border-top-color: var(--blue); }
@@ -311,7 +313,7 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
     }
 
     .countdown-banner {
@@ -328,7 +330,7 @@
     /* ===== 3. SCHERMATA PARTITA ===== */
     header {
       background: var(--surface);
-      padding: 12px 16px;
+      padding: 12px 14px;
       border-radius: 12px;
       display: flex;
       flex-wrap: wrap;
@@ -338,7 +340,7 @@
       border: 1px solid rgba(255,255,255,0.08);
     }
 
-    .brand { font-weight: 800; font-size: 1.08rem; }
+    .brand { font-weight: 800; font-size: 1.05rem; }
     .controls-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
     .my-role-pill {
@@ -353,42 +355,42 @@
 
     .status-bar {
       background: var(--surface);
-      padding: 10px 16px;
+      padding: 10px 14px;
       border-radius: 12px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       border: 1px solid rgba(255,255,255,0.08);
     }
 
-    .scoreboard { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .scoreboard { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     .score-pill {
-      padding: 6px 12px;
+      padding: 5px 11px;
       border-radius: 999px;
       font-weight: 800;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
     }
     .score-pill.red { background: var(--red-soft); border: 2px solid var(--red); color: #fca5a5; }
     .score-pill.blue { background: var(--blue-soft); border: 2px solid var(--blue); color: #93c5fd; }
 
     .turn-indicator {
       font-weight: 700;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       display: flex;
       align-items: center;
       gap: 7px;
     }
-    .turn-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+    .turn-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
     .turn-dot.red { background: var(--red); box-shadow: 0 0 10px var(--red); }
     .turn-dot.blue { background: var(--blue); box-shadow: 0 0 10px var(--blue); }
 
     /* Barra Indizio */
     .clue-panel {
       background: var(--surface);
-      padding: 14px 16px;
+      padding: 14px;
       border-radius: 12px;
       border: 2px solid var(--surface-light);
       display: flex;
@@ -402,11 +404,11 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
     .clue-form input[type="text"] {
       flex: 1;
-      min-width: 180px;
+      min-width: 160px;
       text-transform: uppercase;
       font-weight: 800;
       letter-spacing: 0.8px;
@@ -421,13 +423,13 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
     }
 
     .clue-display {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
@@ -435,37 +437,34 @@
       background: var(--bg);
       border: 2px solid var(--accent);
       color: #fde68a;
-      padding: 6px 14px;
+      padding: 5px 12px;
       border-radius: 10px;
-      font-size: 1.2rem;
+      font-size: 1.1rem;
       font-weight: 900;
-      letter-spacing: 1px;
+      letter-spacing: 0.8px;
       text-transform: uppercase;
     }
 
     .clue-num-badge {
       background: var(--accent);
       color: #111827;
-      padding: 6px 13px;
+      padding: 5px 12px;
       border-radius: 10px;
-      font-size: 1.2rem;
+      font-size: 1.1rem;
       font-weight: 900;
     }
 
     .guesses-left-pill {
       background: rgba(255,255,255,0.08);
-      padding: 6px 12px;
+      padding: 5px 11px;
       border-radius: 999px;
       font-weight: 700;
-      font-size: 0.88rem;
+      font-size: 0.84rem;
     }
 
     .clue-wait-msg {
       font-weight: 700;
-      font-size: 0.96rem;
-      display: flex;
-      align-items: center;
-      gap: 8px;
+      font-size: 0.94rem;
     }
 
     /* Timer */
@@ -474,41 +473,41 @@
       align-items: center;
       gap: 6px;
       background: var(--bg);
-      padding: 5px 10px;
+      padding: 5px 8px;
       border-radius: 10px;
       border: 1px solid var(--surface-light);
     }
     .timer-box select {
       width: auto;
       padding: 4px 6px;
-      font-size: 0.82rem;
+      font-size: 0.85rem;
       border-width: 1px;
     }
     .timer-display {
       font-variant-numeric: tabular-nums;
       font-weight: 800;
-      font-size: 1.02rem;
-      min-width: 48px;
+      font-size: 1rem;
+      min-width: 46px;
       text-align: center;
     }
     .timer-display.warning { color: #f87171; animation: pulse 0.8s infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 
     .banner {
-      padding: 12px 16px;
+      padding: 12px 14px;
       border-radius: 10px;
       font-weight: 700;
       display: none;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
     .banner.show { display: flex; }
-    .banner.info { background: rgba(245, 158, 11, 0.15); border: 1px solid var(--accent); color: #fde68a; font-size: 0.88rem; }
-    .banner.error { background: rgba(220, 38, 38, 0.2); border: 1px solid var(--red); color: #fecaca; font-size: 0.9rem; }
-    .banner.win-red { background: var(--red); color: #fff; font-size: 1.08rem; }
-    .banner.win-blue { background: var(--blue); color: #fff; font-size: 1.08rem; }
+    .banner.info { background: rgba(245, 158, 11, 0.15); border: 1px solid var(--accent); color: #fde68a; font-size: 0.86rem; }
+    .banner.error { background: rgba(220, 38, 38, 0.2); border: 1px solid var(--red); color: #fecaca; font-size: 0.88rem; }
+    .banner.win-red { background: var(--red); color: #fff; font-size: 1.05rem; }
+    .banner.win-blue { background: var(--blue); color: #fff; font-size: 1.05rem; }
 
     /* Griglia */
     .board {
@@ -528,11 +527,11 @@
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: 8px;
+      padding: 6px;
       font-weight: 800;
-      font-size: clamp(0.7rem, 1.7vw, 1.1rem);
+      font-size: clamp(0.68rem, 1.7vw, 1.08rem);
       text-transform: uppercase;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.3px;
       cursor: pointer;
       user-select: none;
       position: relative;
@@ -541,7 +540,7 @@
       transition: transform 0.12s, background 0.2s, opacity 0.2s;
       word-break: break-word;
       overflow-wrap: anywhere;
-      line-height: 1.15;
+      line-height: 1.12;
     }
     .board:not(.locked) .card:not(.revealed):hover { transform: translateY(-2px); border-color: var(--accent); }
     .board:not(.locked) .card:not(.revealed):active { transform: translateY(1px); }
@@ -555,9 +554,9 @@
     .board.spymaster .card.assassin::after {
       content: "💀";
       position: absolute;
-      top: 4px;
-      right: 6px;
-      font-size: 0.85rem;
+      top: 3px;
+      right: 4px;
+      font-size: 0.78rem;
     }
 
     .board.spymaster .card.red { background: var(--red); color: #fff; }
@@ -568,7 +567,6 @@
 
     .muted-note { color: var(--muted); font-size: 0.84rem; }
 
-    /* Modal impostazioni */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -576,19 +574,19 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
       z-index: 100;
     }
     .modal-card {
       background: var(--surface);
       border: 1px solid var(--surface-light);
       border-radius: 14px;
-      padding: 18px;
+      padding: 16px;
       max-width: 560px;
       width: 100%;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       max-height: 90vh;
       overflow-y: auto;
     }
@@ -598,12 +596,14 @@
       .board { gap: 5px; }
       .card {
         aspect-ratio: auto;
-        min-height: 60px;
-        padding: 4px;
-        font-size: 0.66rem;
+        min-height: 58px;
+        padding: 4px 3px;
+        font-size: 0.64rem;
         border-radius: 7px;
         border-width: 2px;
       }
+      .clue-form select { width: 100%; }
+      .clue-form button { width: 100%; }
     }
   </style>
 </head>
@@ -712,12 +712,12 @@
     <section id="lobbyScreen" class="hidden" style="display: flex; flex-direction: column; gap: 14px;">
       <div class="panel lobby-header">
         <div>
-          <h2 id="lobbyTitle" style="font-size: 1.2rem;">🎓 Benvenuti!</h2>
+          <h2 id="lobbyTitle" style="font-size: 1.15rem;">🎓 Benvenuti!</h2>
           <p class="muted-note" id="roleBadge">Connesso</p>
         </div>
         <div class="controls-row">
           <div class="room-badge">STANZA: <span id="lobbyRoomCode">-----</span></div>
-          <button id="copyInviteBtn" class="primary">Copia Link Invito</button>
+          <button id="copyInviteBtn" class="primary">Condividi Link</button>
         </div>
       </div>
 
@@ -824,9 +824,7 @@
         </div>
       </div>
 
-      <!-- Pannello Indizio & Fase Turno -->
       <div id="cluePanel" class="clue-panel">
-        <!-- 1. Form visibile SOLO al Capo Squadra del team di turno durante la fase indizio -->
         <div id="clueInputArea" class="hidden">
           <div class="field-label" style="color: #fde68a; margin-bottom: 8px;">
             👑 È il tuo turno! Inserisci la parola indizio e il numero di parole da trovare (1–10):
@@ -849,10 +847,8 @@
           </div>
         </div>
 
-        <!-- 2. Messaggio di attesa durante la fase indizio per tutti gli altri -->
         <div id="clueWaitArea" class="clue-wait-msg hidden"></div>
 
-        <!-- 3. Indizio confermato durante la fase di scelta parole -->
         <div id="clueActiveArea" class="clue-active-box hidden">
           <div class="clue-display">
             <span id="clueTeamLabel" style="font-weight: 800;">INDIZIO:</span>
@@ -962,6 +958,19 @@
 
     const PEER_PREFIX = "cn-laurea-room-";
 
+    // Configurazione STUN multipli per migliorare la connessione su 4G/5G e Wi-Fi mobili
+    const PEER_OPTIONS = {
+      debug: 0,
+      config: {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" },
+          { urls: "stun:stun2.l.google.com:19302" },
+          { urls: "stun:stun.cloudflare.com:3478" }
+        ]
+      }
+    };
+
     // Rete
     let peer = null;
     let isHost = false;
@@ -971,10 +980,12 @@
     let roomCode = "";
     let allWords = [];
     let usedWords = new Set();
+    let receivedFirstState = false;
+    let joinRetryInterval = null;
 
     // Stato condiviso
     let state = {
-      phase: "lobby", // 'lobby' | 'playing'
+      phase: "lobby",
       settings: {
         title: "Nome in Codice — Laurea",
         grid: "5x5",
@@ -986,12 +997,12 @@
         noRepeats: true,
         autoTimer: false
       },
-      players: [], // { id, name, team: 'red'|'blue', isSpymaster: bool, ready: bool }
+      players: [],
       countdown: null,
-      cards: [],   // { word, role: 'red'|'blue'|'neutral'|'assassin', revealed: bool }
+      cards: [],
       currentTurn: "red",
-      turnPhase: "clue", // 'clue' | 'guess'
-      clue: null,        // { word, number, guessesLeft }
+      turnPhase: "clue",
+      clue: null,
       lastEventMsg: "",
       gameOver: false,
       winner: null,
@@ -1069,8 +1080,6 @@
       if (!player || state.phase !== "playing" || state.gameOver) return false;
       if (state.turnPhase !== "guess" || player.team !== state.currentTurn) return false;
       const teamMembers = state.players.filter(p => p.team === state.currentTurn);
-      // In partita normale cliccano solo gli agenti (non il Capo Squadra);
-      // se una squadra ha 1 solo giocatore (es. test 1v1), gli permettiamo di cliccare per non bloccare il gioco.
       if (teamMembers.length === 1) return true;
       return !player.isSpymaster;
     }
@@ -1079,6 +1088,26 @@
       if (!player || state.phase !== "playing" || state.gameOver) return false;
       return state.turnPhase === "clue" && player.team === state.currentTurn && player.isSpymaster;
     }
+
+    function cleanupPeer() {
+      clearInterval(joinRetryInterval);
+      if (hostConn) { try { hostConn.close(); } catch {} hostConn = null; }
+      if (peer) { try { peer.destroy(); } catch {} peer = null; }
+      guestConns.clear();
+    }
+
+    // Riconnessione automatica su cellulare quando si torna da WhatsApp/altra app
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && peer && !peer.destroyed) {
+        if (peer.disconnected) {
+          peer.reconnect();
+        }
+        if (!isHost && (!hostConn || !hostConn.open) && roomCode) {
+          showBanner("Riconnessione alla stanza in corso...", "info");
+          joinRoom(roomCode);
+        }
+      }
+    });
 
     // --- Caricamento parole.txt (Host) ---
     async function loadWords() {
@@ -1097,12 +1126,14 @@
         }
       } catch {
         allWords = [...FALLBACK_WORDS];
-        showBanner("Modalità anteprima locale: parole.txt non letto (su GitHub Pages verrà caricato automaticamente). Uso parole di esempio.", "info");
+        showBanner("Modalità anteprima locale: parole.txt non letto (su GitHub Pages si caricherà da solo). Uso parole di esempio.", "info");
       }
     }
 
     // --- Rete: HOST ---
     async function createRoom(forcedCode) {
+      cleanupPeer();
+      hideBanner();
       document.getElementById("connectStatus").textContent = "Creazione stanza in corso...";
       state.settings = readSettingsFromStartScreen();
       state.timeLeft = state.settings.timerDuration;
@@ -1111,7 +1142,7 @@
       roomCode = (forcedCode || generateCode()).toUpperCase();
       isHost = true;
 
-      peer = new Peer(PEER_PREFIX + roomCode);
+      peer = new Peer(PEER_PREFIX + roomCode, PEER_OPTIONS);
 
       peer.on("open", (id) => {
         myId = id;
@@ -1128,16 +1159,33 @@
         }];
 
         document.getElementById("nicknameInput").value = "Giocatore 1";
-        document.getElementById("roleBadge").textContent = "Sei l'organizzatore (Host) — tieni questa pagina aperta";
+        document.getElementById("roleBadge").textContent = "Sei l'Host — tieni aperta questa pagina";
         document.getElementById("editSettingsBtn").classList.remove("hidden");
         document.getElementById("backToLobbyBtn").classList.remove("hidden");
         enterLobbyView();
         renderAll();
       });
 
+      peer.on("disconnected", () => {
+        if (peer && !peer.destroyed) {
+          setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500);
+        }
+      });
+
       peer.on("connection", (conn) => {
-        conn.on("open", () => guestConns.set(conn.peer, conn));
-        conn.on("data", (msg) => handleHostMessage(conn.peer, msg));
+        // Registra subito la connessione per evitare race condition
+        guestConns.set(conn.peer, conn);
+
+        conn.on("open", () => {
+          guestConns.set(conn.peer, conn);
+          conn.send({ type: "STATE", state });
+        });
+
+        conn.on("data", (msg) => {
+          guestConns.set(conn.peer, conn);
+          handleHostMessage(conn.peer, msg);
+        });
+
         conn.on("close", () => {
           guestConns.delete(conn.peer);
           state.players = state.players.filter(p => p.id !== conn.peer);
@@ -1147,45 +1195,65 @@
       });
 
       peer.on("error", (err) => {
-        if (err.type === "unavailable-id") createRoom(generateCode());
-        else showBanner("Errore di connessione: " + err.type, "error");
+        if (err.type === "unavailable-id") {
+          createRoom(generateCode());
+        } else {
+          showBanner("Errore di rete (" + err.type + "). Riprova tra qualche secondo.", "error");
+          document.getElementById("connectStatus").textContent = "";
+        }
       });
     }
 
     // --- Rete: GUEST ---
     function joinRoom(code) {
+      cleanupPeer();
       roomCode = code.trim().toUpperCase();
       if (!roomCode) return;
       isHost = false;
+      receivedFirstState = false;
       document.getElementById("connectStatus").textContent = `Connessione alla stanza ${roomCode}...`;
 
-      peer = new Peer();
+      peer = new Peer(undefined, PEER_OPTIONS);
 
       const timeout = setTimeout(() => {
-        if (!hostConn || !hostConn.open) {
-          showBanner(`Impossibile trovare la stanza "${roomCode}". Verifica il codice o che l'Host abbia la pagina aperta.`, "error");
+        if (!receivedFirstState) {
+          showBanner(`Connessione lenta o stanza "${roomCode}" non trovata. Assicurati che l'Host sia sulla pagina del gioco (non su WhatsApp) e riprova.`, "error");
           document.getElementById("connectStatus").textContent = "";
         }
-      }, 8000);
+      }, 15000);
 
       peer.on("open", (id) => {
         myId = id;
         hostConn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
 
         hostConn.on("open", () => {
-          clearTimeout(timeout);
-          hideBanner();
           const url = new URL(window.location.href);
           url.searchParams.set("stanza", roomCode);
           window.history.replaceState({}, "", url);
 
           document.getElementById("roleBadge").textContent = "Connesso alla stanza";
           sendToHost({ type: "JOIN" });
-          enterLobbyView();
+
+          // Ritenta JOIN ogni 1.5s finché non arriva il primo stato dall'Host
+          clearInterval(joinRetryInterval);
+          joinRetryInterval = setInterval(() => {
+            if (receivedFirstState) {
+              clearInterval(joinRetryInterval);
+            } else if (hostConn && hostConn.open) {
+              sendToHost({ type: "JOIN" });
+            }
+          }, 1500);
         });
 
         hostConn.on("data", (msg) => {
           if (msg.type === "STATE") {
+            clearTimeout(timeout);
+            clearInterval(joinRetryInterval);
+            if (!receivedFirstState) {
+              receivedFirstState = true;
+              hideBanner();
+              enterLobbyView();
+            }
             const prevTime = state.timeLeft;
             state = msg.state;
             if (prevTime > 0 && state.timeLeft === 0) playBeep();
@@ -1194,19 +1262,23 @@
         });
 
         hostConn.on("close", () => {
-          showBanner("Connessione persa con l'Host della stanza.", "error");
+          showBanner("Connessione persa con l'Host. Ricarica la pagina o rientra col codice.", "error");
         });
       });
 
       peer.on("error", (err) => {
         clearTimeout(timeout);
-        showBanner("Errore di connessione: " + err.type, "error");
+        if (err.type === "peer-unavailable") {
+          showBanner(`Stanza "${roomCode}" non trovata. Controlla il codice o chiedi all'Host di tornare sulla pagina del gioco.`, "error");
+        } else {
+          showBanner("Errore di connessione (" + err.type + "). Riprova.", "error");
+        }
+        document.getElementById("connectStatus").textContent = "";
       });
     }
 
     window.addEventListener("beforeunload", () => {
-      if (hostConn) hostConn.close();
-      if (peer) peer.destroy();
+      cleanupPeer();
     });
 
     function sendToHost(msg) {
@@ -1217,7 +1289,9 @@
     function broadcastState() {
       if (!isHost) return;
       for (const conn of guestConns.values()) {
-        if (conn.open) conn.send({ type: "STATE", state });
+        if (conn.open) {
+          try { conn.send({ type: "STATE", state }); } catch {}
+        }
       }
       renderAll();
     }
@@ -1251,7 +1325,6 @@
           if (msg.team === "red" || msg.team === "blue") {
             if (p.team !== msg.team) {
               p.team = msg.team;
-              // Se nell'altra squadra c'è già un Capo, rimuovi lo status al cambio squadra
               if (p.isSpymaster && state.players.some(o => o.id !== p.id && o.team === p.team && o.isSpymaster)) {
                 p.isSpymaster = false;
               }
@@ -1259,7 +1332,6 @@
           }
           if (typeof msg.isSpymaster === "boolean") {
             if (msg.isSpymaster) {
-              // Massimo 1 Capo per squadra: rimuove la spunta a eventuali altri nella stessa squadra
               state.players.forEach(o => {
                 if (o.team === p.team && o.id !== p.id) o.isSpymaster = false;
               });
@@ -1350,11 +1422,9 @@
               state.winReason = "Tutte le parole blu trovate!";
               stopHostTimer();
             } else if (card.role !== state.currentTurn) {
-              // Errore: parola avversaria o parola grigia -> fine turno immediata
               const tipo = card.role === "neutral" ? "una parola grigia" : "una parola della squadra avversaria";
               switchTurn(`Turno terminato: selezionata ${tipo} ("${card.word}").`);
             } else if (state.clue.guessesLeft <= 0) {
-              // Raggiunto il numero massimo di parole cliccabili
               switchTurn("Turno completato: raggiunto il numero massimo di scelte.");
             }
           }
@@ -1378,7 +1448,7 @@
         }
 
         case "BACK_TO_LOBBY": {
-          if (senderId !== myId) return; // solo Host
+          if (senderId !== myId) return;
           stopHostTimer();
           cancelCountdown();
           state.phase = "lobby";
@@ -1491,11 +1561,9 @@
         const chosen = members.filter(p => p.isSpymaster);
 
         if (chosen.length === 0) {
-          // Nessun Capo scelto in questa squadra -> assegnazione automatica casuale
           const picked = members[Math.floor(Math.random() * members.length)];
           picked.isSpymaster = true;
         } else if (chosen.length > 1) {
-          // Garantisce esattamente 1 Capo per squadra
           const keep = chosen[Math.floor(Math.random() * chosen.length)];
           members.forEach(m => m.isSpymaster = (m.id === keep.id));
         }
@@ -1552,6 +1620,7 @@
     // --- Rendering UI ---
     function enterLobbyView() {
       document.getElementById("startScreen").classList.add("hidden");
+      document.getElementById("lobbyScreen").classList.remove("hidden");
       document.getElementById("lobbyRoomCode").textContent = roomCode;
       document.getElementById("gameRoomTag").textContent = `· Stanza ${roomCode}`;
     }
@@ -1670,7 +1739,6 @@
       const cfg = GRID_CONFIGS[state.settings.grid] || GRID_CONFIGS["5x5"];
       document.getElementById("gameTitleText").textContent = state.settings.title.toUpperCase();
 
-      // Badge ruolo personale (fisso in base al ruolo assegnato)
       const myRolePill = document.getElementById("myRolePill");
       const iAmSpymaster = !!(me && me.isSpymaster);
       const iCanGuess = canPlayerGuess(me);
@@ -1683,7 +1751,6 @@
         myRolePill.className = `my-role-pill ${me.team}`;
       }
 
-      // Contatori & Turno
       const redLeft = state.cards.filter(c => c.role === "red" && !c.revealed).length;
       const blueLeft = state.cards.filter(c => c.role === "blue" && !c.revealed).length;
       document.getElementById("redLeft").textContent = redLeft;
@@ -1693,7 +1760,6 @@
       document.getElementById("turnDot").className = `turn-dot ${state.currentTurn}`;
       document.getElementById("turnText").textContent = `Turno ${turnTeamName}`;
 
-      // Pannello Indizio / Fase Turno
       const cluePanel = document.getElementById("cluePanel");
       const clueInputArea = document.getElementById("clueInputArea");
       const clueWaitArea = document.getElementById("clueWaitArea");
@@ -1721,7 +1787,6 @@
             clueWaitArea.textContent = `⏳ ${prefix}${spyName} (Capo ${turnTeamName}) sta scegliendo l'indizio...`;
           }
         } else {
-          // Fase 'guess'
           clueInputArea.classList.add("hidden");
           clueWaitArea.classList.add("hidden");
           clueActiveArea.classList.remove("hidden");
@@ -1745,7 +1810,6 @@
         }
       }
 
-      // Griglia
       const boardEl = document.getElementById("board");
       boardEl.style.gridTemplateColumns = `repeat(${cfg.cols}, minmax(0, 1fr))`;
       const classes = ["board"];
@@ -1773,7 +1837,6 @@
         boardEl.appendChild(div);
       });
 
-      // Timer
       const timerBox = document.getElementById("timerBox");
       if (state.settings.timerDuration <= 0) {
         timerBox.classList.add("hidden");
@@ -1793,7 +1856,6 @@
         document.getElementById("timerToggleBtn").textContent = state.timerRunning ? "Pausa" : "Avvia";
       }
 
-      // Banner vittoria
       const winBanner = document.getElementById("winBanner");
       if (state.gameOver && state.winner) {
         const label = state.winner === "red" ? "VINCE LA SQUADRA ROSSA! 🏆" : "VINCE LA SQUADRA BLU! 🏆";
@@ -1823,14 +1885,26 @@
       }
     });
 
+    // Condivisione nativa su cellulare (apre subito WhatsApp/Telegram) con fallback copia link
     document.getElementById("copyInviteBtn").addEventListener("click", async () => {
+      const shareUrl = window.location.href;
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: state.settings.title || "Nome in Codice",
+            text: `Entra nella stanza ${roomCode} di Nome in Codice!`,
+            url: shareUrl
+          });
+          return;
+        } catch {}
+      }
       try {
-        await navigator.clipboard.writeText(window.location.href);
+        await navigator.clipboard.writeText(shareUrl);
         const btn = document.getElementById("copyInviteBtn");
         btn.textContent = "Link Copiato!";
-        setTimeout(() => btn.textContent = "Copia Link Invito", 1600);
+        setTimeout(() => btn.textContent = "Condividi Link", 1600);
       } catch {
-        alert("Condividi questo link:\n" + window.location.href);
+        prompt("Copia questo link e invialo agli altri:", shareUrl);
       }
     });
 
@@ -1864,7 +1938,6 @@
       sendToHost({ type: "SHUFFLE_TEAMS" });
     });
 
-    // Invio indizio Capo Squadra
     function submitClueAction() {
       const wordEl = document.getElementById("clueWordInput");
       const numEl = document.getElementById("clueNumberSelect");
@@ -1886,7 +1959,6 @@
 
     document.getElementById("passTurnBtn").addEventListener("click", () => sendToHost({ type: "PASS_TURN" }));
 
-    // Modal impostazioni dalla Lobby (solo Host)
     document.getElementById("editSettingsBtn").addEventListener("click", () => {
       const s = state.settings;
       document.getElementById("mTitle").value = s.title;
@@ -1935,7 +2007,6 @@
     document.getElementById("timerToggleBtn").addEventListener("click", () => sendToHost({ type: "TIMER_TOGGLE" }));
     document.getElementById("timerResetBtn").addEventListener("click", () => sendToHost({ type: "TIMER_RESET" }));
 
-    // --- Avvio automatico se c'è ?stanza= nell'URL ---
     (function init() {
       const params = new URLSearchParams(window.location.search);
       const urlRoom = params.get("stanza");
