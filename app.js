@@ -1,24 +1,22 @@
 "use strict";
 
+window.__QUIZ_APP_READY__ = true;
+
 const PEER_PREFIX = "quiz-paola-";
-// STUN = scopre l'indirizzo pubblico; TURN = relay di emergenza quando due reti mobili
-// (es. 4G vs Wi-Fi) non riescono a parlarsi direttamente. Senza TURN alcune connessioni
-// da smartphone restano bloccate in "caricamento".
 const PEER_OPTIONS = {
   debug: 0,
   config: {
     iceServers: [
       { urls: "stun:stun.l.google.com:19302" },
       { urls: "stun:stun1.l.google.com:19302" },
-      { urls: "stun:stun.cloudflare.com:3478" },
-      { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" },
-      { urls: "turn:openrelay.metered.ca:443", username: "openrelayproject", credential: "openrelayproject" },
-      { urls: "turn:openrelay.metered.ca:443?transport=tcp", username: "openrelayproject", credential: "openrelayproject" }
+      { urls: "stun:stun2.l.google.com:19302" },
+      { urls: "stun:stun.cloudflare.com:3478" }
     ]
   }
 };
-const JOIN_ATTEMPT_TIMEOUT_MS = 10000;
-const MAX_JOIN_RETRIES = 4;
+const JOIN_ATTEMPT_TIMEOUT_MS = 15000;
+const MAX_JOIN_RETRIES = 3;
+const MAX_UNAVAILABLE_RETRIES = 4;
 
 const TRANSITION_PHOTOS = [
   "foto/WhatsApp Image 2026-11-28 at 8.20.00 PM.jpeg",
@@ -114,7 +112,16 @@ function saveNickname(name) {
   } catch (_) {}
 }
 
-const myClientId = getOrCreateClientId();
+let myClientId = getOrCreateClientId();
+
+function regenerateClientId() {
+  const newId = "p_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  myClientId = newId;
+  try {
+    sessionStorage.setItem("quiz_paola_client_id", newId);
+  } catch (_) {}
+  return newId;
+}
 
 /* ======= EFFETTI AUDIO WEB AUDIO API ======= */
 const SoundFX = {
@@ -229,6 +236,26 @@ function generateCode() {
     out += chars[Math.floor(Math.random() * chars.length)];
   }
   return out;
+}
+
+function extractRoomCode(raw) {
+  const str = String(raw || "").trim();
+  if (!str) return "";
+  // Se l'utente ha incollato l'intero link o se un social ha aggiunto parametri extra (es. ?fbclid=...)
+  const urlMatch = str.match(/[?&]stanza=([a-zA-Z0-9]{4,8})/i);
+  if (urlMatch) return urlMatch[1].toUpperCase();
+  // Se c'è un parametro malformato tipo "ABCDE?fbclid=..." prendi la parte prima di ? o &
+  const beforeQuery = str.split(/[?&#]/)[0].trim();
+  const tokens = beforeQuery.split(/[^a-zA-Z0-9]+/).filter(Boolean);
+  if (tokens.length > 1) {
+    // Es. "Stanza ABCDE" o "Codice: ABCDE" -> prendi l'ultimo token valido di 4-8 caratteri
+    for (let i = tokens.length - 1; i >= 0; i--) {
+      if (tokens[i].length >= 4 && tokens[i].length <= 8) {
+        return tokens[i].toUpperCase();
+      }
+    }
+  }
+  return beforeQuery.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase();
 }
 
 function shuffleArray(arr) {
@@ -493,7 +520,14 @@ function stopHostWatchdog() {
 
 function startHostWatchdog() {
   stopHostWatchdog();
-  hostWatchdogInterval = setInterval(checkHostPhaseDeadline, 1000);
+  hostWatchdogInterval = setInterval(() => {
+    checkHostPhaseDeadline();
+    if (isHost && roomCode && !isIntentionalLeave) {
+      if (!peer || peer.destroyed || peer.disconnected) {
+        ensureHostPeerAlive();
+      }
+    }
+  }, 1500);
 }
 
 function checkHostPhaseDeadline() {
@@ -569,6 +603,37 @@ function cleanupPeer() {
 }
 
 /* ======= RICONNESSIONE MOBILE ======= */
+let hostRecreateLock = false;
+
+function ensureHostPeerAlive() {
+  if (!isHost || !roomCode || isIntentionalLeave || hostRecreateLock) return;
+
+  if (!peer || peer.destroyed) {
+    hostRecreateLock = true;
+    showBanner("Ripristino connessione stanza " + roomCode + "...", "info");
+    setTimeout(() => {
+      hostRecreateLock = false;
+      if (isHost && roomCode && !isIntentionalLeave && (!peer || peer.destroyed)) {
+        bindHostPeer(true);
+      }
+    }, 300);
+    return;
+  }
+
+  if (peer.disconnected) {
+    showBanner("Riconnessione della stanza " + roomCode + " in corso...", "info");
+    const targetPeer = peer;
+    try { targetPeer.reconnect(); } catch (_) {}
+    setTimeout(() => {
+      if (isHost && roomCode && !isIntentionalLeave && peer === targetPeer && (targetPeer.destroyed || targetPeer.disconnected)) {
+        try { targetPeer.destroy(); } catch (_) {}
+        peer = null;
+        bindHostPeer(true);
+      }
+    }, 2800);
+  }
+}
+
 function checkMobileReconnection() {
   if (!roomCode || isIntentionalLeave) return;
 
@@ -576,10 +641,7 @@ function checkMobileReconnection() {
 
   if (isHost) {
     checkHostPhaseDeadline();
-    if (peer && peer.disconnected && !peer.destroyed) {
-      showBanner("Riconnessione della stanza in corso...", "info");
-      try { peer.reconnect(); } catch (_) {}
-    }
+    ensureHostPeerAlive();
     return;
   }
 
@@ -598,6 +660,10 @@ document.addEventListener("visibilitychange", () => {
 });
 
 window.addEventListener("pageshow", () => {
+  checkMobileReconnection();
+});
+
+window.addEventListener("focus", () => {
   checkMobileReconnection();
 });
 
@@ -633,6 +699,9 @@ async function createRoom() {
   hostState = createEmptyHostState();
   roomCode = generateCode();
   hostState.roomCode = roomCode;
+  try {
+    sessionStorage.setItem("quiz_paola_hosting_room", roomCode);
+  } catch (_) {}
   localAnswer = { questionIndex: -1, optionIndex: null };
   lastPhaseSeq = -1;
   lastRenderedPhase = "";
@@ -672,21 +741,29 @@ async function createRoom() {
     answerTimeMs: null
   };
 
+  bindHostPeer(false);
+}
+
+function bindHostPeer(isRebind = false) {
+  const createBtn = document.getElementById("createRoomBtn");
   const myPeer = new Peer(PEER_PREFIX + roomCode, PEER_OPTIONS);
   peer = myPeer;
 
+  if (hostOpenTimeout) clearTimeout(hostOpenTimeout);
   hostOpenTimeout = setTimeout(() => {
     hostOpenTimeout = null;
     if (peer !== myPeer) return;
-    if (createBtn) {
-      createBtn.disabled = false;
-      createBtn.textContent = "Crea Stanza";
+    if (!isRebind) {
+      if (createBtn) {
+        createBtn.disabled = false;
+        createBtn.textContent = "Crea Stanza";
+      }
+      const msg = "Il server PeerJS sta impiegando troppo tempo a rispondere. Riprova tra qualche secondo.";
+      document.getElementById("connectStatus").textContent = msg;
+      showBanner(msg, "error");
+      cleanupPeer();
+      roomCode = "";
     }
-    const msg = "Il server PeerJS sta impiegando troppo tempo a rispondere. Riprova tra qualche secondo.";
-    document.getElementById("connectStatus").textContent = msg;
-    showBanner(msg, "error");
-    cleanupPeer();
-    roomCode = "";
   }, 12000);
 
   myPeer.on("open", () => {
@@ -699,34 +776,37 @@ async function createRoom() {
       createBtn.disabled = false;
       createBtn.textContent = "Crea Stanza";
     }
-    // L'Host NON mette ?stanza= nel proprio URL: se ricaricasse la pagina
-    // proverebbe a entrare come ospite nella propria stanza (ormai chiusa) e resterebbe in caricamento.
     const url = new URL(window.location.href);
     url.searchParams.delete("stanza");
     window.history.replaceState({}, "", url);
 
+    hideBanner();
     document.getElementById("connectStatus").textContent = "";
-    document.getElementById("roleBadge").textContent = "Sei l'Host — tieni aperta questa pagina";
+    document.getElementById("roleBadge").textContent = "Sei l'Host — tieni aperta questa pagina quando inviti gli amici";
     startHostWatchdog();
-    showLobbyScreen();
+    if (!isRebind) {
+      showLobbyScreen();
+    }
     broadcastState();
   });
 
   myPeer.on("disconnected", () => {
     if (peer !== myPeer) return;
-    if (isHost && peer && !peer.destroyed) {
-      setTimeout(() => {
-        if (peer === myPeer && !myPeer.destroyed && myPeer.disconnected) {
-          try { myPeer.reconnect(); } catch (_) {}
-        }
-      }, 1500);
+    if (isHost && !myPeer.destroyed && !isIntentionalLeave) {
+      ensureHostPeerAlive();
     }
   });
 
   myPeer.on("connection", (conn) => {
     if (peer !== myPeer) return;
     conn.on("open", () => {
-      // Aspettiamo JOIN dal Guest, ma teniamo pronto il canale
+      if (peer !== myPeer) return;
+      try {
+        conn.send({ type: "WELCOME" });
+        if (peerToClient.has(conn.peer)) {
+          conn.send({ type: "STATE", state: buildPublicState() });
+        }
+      } catch (_) {}
     });
 
     conn.on("data", (msg) => {
@@ -752,8 +832,19 @@ async function createRoom() {
       hostOpenTimeout = null;
     }
     if (err.type === "unavailable-id") {
-      createRoom();
-    } else {
+      if (isRebind) {
+        // Il vecchio socket si sta ancora chiudendo sul server PeerJS: riprova lo stesso roomCode tra 2s
+        setTimeout(() => {
+          if (isHost && roomCode && !isIntentionalLeave && peer === myPeer) {
+            try { myPeer.destroy(); } catch (_) {}
+            peer = null;
+            bindHostPeer(true);
+          }
+        }, 2000);
+      } else {
+        createRoom();
+      }
+    } else if (!isRebind) {
       if (createBtn) {
         createBtn.disabled = false;
         createBtn.textContent = "Crea Stanza";
@@ -766,17 +857,18 @@ async function createRoom() {
 }
 
 /* ======= INGRESSO STANZA (GUEST) ======= */
-function scheduleGuestAutoReconnect(reasonMsg) {
+function scheduleGuestAutoReconnect(reasonMsg, customDelayMs, maxLimit) {
   if (isHost || isIntentionalLeave || !roomCode) return;
   showReconnectBar(reasonMsg || "Connessione interrotta. Riconnessione automatica...");
   if (guestAutoReconnectTimer) return;
-  if (guestReconnectAttempt >= MAX_JOIN_RETRIES) {
+  const limit = maxLimit || MAX_JOIN_RETRIES;
+  if (guestReconnectAttempt >= limit) {
     showReconnectBar("Connessione persa con l'Host. Tocca Riconnetti.");
     return;
   }
 
-  const delays = [1500, 3000, 5000, 7000];
-  const waitMs = delays[guestReconnectAttempt] || 5000;
+  const delays = [1500, 2500, 3500];
+  const waitMs = customDelayMs || delays[guestReconnectAttempt] || 3000;
   guestReconnectAttempt += 1;
 
   guestAutoReconnectTimer = setTimeout(() => {
@@ -813,13 +905,23 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
   }
 
   SoundFX.ensureCtx();
-  const code = String(codeRaw || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  const code = extractRoomCode(codeRaw);
   if (!code) {
     showBanner("Inserisci il codice della stanza.", "error");
     return;
   }
+  const codeInputEl = document.getElementById("joinCodeInput");
+  if (codeInputEl && document.activeElement !== codeInputEl) {
+    codeInputEl.value = code;
+  }
 
   cleanupPeer();
+  try {
+    if (sessionStorage.getItem("quiz_paola_hosting_room")) {
+      sessionStorage.removeItem("quiz_paola_hosting_room");
+      regenerateClientId();
+    }
+  } catch (_) {}
   if (!isSilentReconnect) {
     hideBanner();
     hideReconnectBar();
@@ -848,22 +950,22 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
   statusEl.textContent = "Connessione alla stanza " + code + "...";
   retryBtn.classList.add("hidden");
 
+  // Non distruggiamo la connessione al timeout: su rete mobile 4G il canale può aprirsi poco dopo.
+  // Riabilitiamo però i pulsanti così l'utente può riprovare subito manualmente se vuole.
   joinTimeoutTimer = setTimeout(() => {
     joinTimeoutTimer = null;
-    if (!receivedFirstState) {
+    if (!receivedFirstState && peer === myPeer) {
+      if (joinBtn) {
+        joinBtn.disabled = false;
+        joinBtn.textContent = "Entra";
+      }
       retryBtn.classList.remove("hidden");
-      if (guestReconnectAttempt < MAX_JOIN_RETRIES) {
-        statusEl.textContent = "Connessione lenta, nuovo tentativo (" + (guestReconnectAttempt + 1) + "/" + MAX_JOIN_RETRIES + ")...";
-        scheduleGuestAutoReconnect("Connessione lenta alla stanza " + code + ": nuovo tentativo...");
-      } else {
-        if (joinBtn) {
-          joinBtn.disabled = false;
-          joinBtn.textContent = "Entra";
-        }
-        const failMsg = "Impossibile collegarsi alla stanza " + code + ". Verifica il codice e che l'Host tenga la pagina aperta in primo piano, poi premi Riprova.";
-        statusEl.textContent = failMsg;
-        showBanner(failMsg, "error");
-        showReconnectBar("Stanza " + code + " non raggiungibile.");
+      const slowMsg = "Connessione lenta alla stanza " + code + ". Assicurati che l'Host abbia la pagina aperta in primo piano (non su WhatsApp), oppure premi Riprova.";
+      statusEl.textContent = slowMsg;
+      showBanner(slowMsg, "error");
+      showReconnectBar("In attesa dell'Host (" + code + ")...");
+      if (hostConn && hostConn.open) {
+        sendJoinPacket();
       }
     }
   }, JOIN_ATTEMPT_TIMEOUT_MS);
@@ -873,7 +975,7 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
 
   myPeer.on("open", () => {
     if (peer !== myPeer) return;
-    const conn = myPeer.connect(PEER_PREFIX + roomCode, { reliable: true });
+    const conn = myPeer.connect(PEER_PREFIX + roomCode, { reliable: true, serialization: "json" });
     hostConn = conn;
 
     conn.on("open", () => {
@@ -903,6 +1005,21 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
       if (hostConn !== conn) return;
       if (!msg || typeof msg !== "object") return;
       lastHostActivityMs = Date.now();
+
+      if (msg.type === "WELCOME") {
+        if (!receivedFirstState) {
+          sendJoinPacket();
+        }
+        return;
+      }
+
+      if (msg.type === "ASSIGN_ID" && msg.clientId) {
+        myClientId = String(msg.clientId);
+        try {
+          sessionStorage.setItem("quiz_paola_client_id", myClientId);
+        } catch (_) {}
+        return;
+      }
 
       if (msg.type === "PONG") {
         hideReconnectBar();
@@ -993,24 +1110,30 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
       joinBtn.textContent = "Entra";
     }
     retryBtn.classList.remove("hidden");
-    const retriable = ["peer-unavailable", "network", "server-error", "socket-error", "socket-closed", "webrtc"].includes(err.type);
-    if (retriable && guestReconnectAttempt < MAX_JOIN_RETRIES) {
-      statusEl.textContent = (err.type === "peer-unavailable" ? "Stanza non ancora raggiungibile" : "Problema di rete") +
-        ", nuovo tentativo (" + (guestReconnectAttempt + 1) + "/" + MAX_JOIN_RETRIES + ")...";
-      scheduleGuestAutoReconnect("Nuovo tentativo di connessione alla stanza " + roomCode + "...");
-      return;
-    }
     if (err.type === "peer-unavailable") {
-      const msg = 'Stanza "' + roomCode + '" non trovata. Controlla il codice o chiedi all\'Host di tenere la pagina aperta in primo piano.';
+      if (guestReconnectAttempt < MAX_UNAVAILABLE_RETRIES) {
+        const waitTxt = "In attesa dell'Host della stanza " + roomCode + " (chiedi all'Host di tornare sulla pagina del quiz)... (" + (guestReconnectAttempt + 1) + "/" + MAX_UNAVAILABLE_RETRIES + ")";
+        statusEl.textContent = waitTxt;
+        scheduleGuestAutoReconnect("In attesa dell'Host (" + roomCode + ")...", 2000, MAX_UNAVAILABLE_RETRIES);
+        return;
+      }
+      const msg = 'Stanza "' + roomCode + '" non trovata. Controlla il codice o chiedi all\'Host di tenere la pagina del quiz aperta in primo piano.';
       statusEl.textContent = msg;
       showBanner(msg, "error");
       showReconnectBar('Stanza "' + roomCode + '" non trovata.');
-    } else {
-      const msg = "Errore di connessione (" + err.type + "). Riprova.";
-      statusEl.textContent = msg;
-      showBanner(msg, "error");
-      showReconnectBar("Errore di rete (" + err.type + ").");
+      return;
     }
+
+    const retriable = ["network", "server-error", "socket-error", "socket-closed", "webrtc"].includes(err.type);
+    if (retriable && guestReconnectAttempt < MAX_JOIN_RETRIES) {
+      statusEl.textContent = "Problema di rete, nuovo tentativo (" + (guestReconnectAttempt + 1) + "/" + MAX_JOIN_RETRIES + ")...";
+      scheduleGuestAutoReconnect("Nuovo tentativo di connessione alla stanza " + roomCode + "...");
+      return;
+    }
+    const msg = "Errore di connessione (" + err.type + "). Riprova.";
+    statusEl.textContent = msg;
+    showBanner(msg, "error");
+    showReconnectBar("Errore di rete (" + err.type + ").");
   });
 }
 
@@ -1164,12 +1287,21 @@ function handleHostMessage(conn, msg) {
     return;
   }
 
-  const cid = conn
+  let cid = conn
     ? (peerToClient.get(conn.peer) || (msg.type === "JOIN" ? String(msg.clientId || "") : ""))
     : myClientId;
   if (!cid) return;
 
   if (conn && msg.type === "JOIN") {
+    const existingConn = clientConns.get(cid);
+    const inLobbyPhase = hostState.phase === "LOBBY" || hostState.phase === "COUNTDOWN";
+    const isCollisionWithOpenGuest = inLobbyPhase && existingConn && existingConn !== conn && existingConn.open;
+    if (cid === myClientId || isCollisionWithOpenGuest) {
+      cid = "p_dup_" + Math.random().toString(36).slice(2, 10);
+      if (conn.open) {
+        try { conn.send({ type: "ASSIGN_ID", clientId: cid }); } catch (_) {}
+      }
+    }
     const prevConn = clientConns.get(cid);
     if (prevConn && prevConn !== conn) {
       peerToClient.delete(prevConn.peer);
@@ -2103,6 +2235,7 @@ function renderTransitionView() {
       if (fallback) fallback.classList.add("hidden");
       img.onerror = () => {
         img.classList.add("hidden");
+        backdrop.style.backgroundImage = "none";
         if (fallback) fallback.classList.remove("hidden");
       };
       img.src = photoPath;
@@ -2266,15 +2399,14 @@ function bindEvents() {
   });
 
   document.getElementById("copyInviteBtn").addEventListener("click", async () => {
-    const url = new URL(window.location.href);
-    url.searchParams.set("stanza", roomCode);
-    const shareUrl = url.toString();
+    const cleanBase = window.location.origin + window.location.pathname;
+    const shareUrl = cleanBase + "?stanza=" + encodeURIComponent(roomCode);
 
     if (navigator.share) {
       try {
         await navigator.share({
           title: (publicState && publicState.settings.title) || "Quiz Party",
-          text: "Entra nella mia stanza Quiz (Codice: " + roomCode + "):",
+          text: "Entra nella stanza Quiz (Codice: " + roomCode + ")!",
           url: shareUrl
         });
         return;
@@ -2309,6 +2441,7 @@ function bindEvents() {
     isIntentionalLeave = true;
     cleanupPeer();
     releaseWakeLock();
+    try { sessionStorage.removeItem("quiz_paola_hosting_room"); } catch (_) {}
     roomCode = "";
     publicState = null;
     isHost = false;
@@ -2463,7 +2596,7 @@ function bindEvents() {
   document.addEventListener("keydown", unlockAudioOnce, { passive: true });
 
   const params = new URLSearchParams(window.location.search);
-  const roomFromUrl = (params.get("stanza") || "").trim().toUpperCase();
+  const roomFromUrl = extractRoomCode(params.get("stanza") || "");
   if (roomFromUrl) {
     document.getElementById("joinCodeInput").value = roomFromUrl;
     joinRoom(roomFromUrl);

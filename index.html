@@ -9,12 +9,22 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="format-detection" content="telephone=no" />
   <title>Quiz Party — Multiplayer</title>
-  <link rel="stylesheet" href="style.css?v=5" />
+  <style>
+    .hidden, [hidden] { display: none !important; }
+    body { background-color: #0b1020; color: #f8fafc; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 12px; }
+    .asset-warning { background: #7f1d1d; color: #fef2f2; border: 2px solid #f59e0b; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; font-size: 15px; line-height: 1.45; }
+    .asset-warning code { background: rgba(0,0,0,0.35); padding: 2px 6px; border-radius: 5px; color: #fde68a; }
+  </style>
+  <link rel="stylesheet" href="./style.css?v=7" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=5" defer></script>
+  <script src="./app.js?v=7" defer></script>
 </head>
 <body>
   <div class="app-shell">
+    <div id="assetCheckBanner" class="asset-warning hidden" role="alert">
+      ⚠️ <strong>File non caricati completamente:</strong> nella stessa cartella di <code>index.html</code> su GitHub devono esserci anche <code>style.css</code>, <code>app.js</code>, <code>domande.txt</code> e la cartella <code>foto/</code>. Se li hai appena caricati su GitHub Pages, attendi 1 minuto e ricarica la pagina (<code>Ctrl+F5</code> su PC o svuota cache su telefono).
+    </div>
+
     <div class="top-utility">
       <div class="brand-pill">⚡ QUIZ PARTY</div>
       <button id="muteBtn" type="button" class="icon-btn" aria-label="Attiva o disattiva audio" title="Audio">
@@ -33,8 +43,23 @@
     <section id="startScreen" class="screen start-card">
       <header class="start-header">
         <h1>Quiz Party Multiplayer</h1>
-        <p class="muted">Crea una stanza e sfida i tuoi amici dal telefono, senza account né database.</p>
+        <p class="muted">Entra con il codice stanza dei tuoi amici oppure creane una nuova.</p>
       </header>
+
+      <div class="panel join-panel">
+        <div class="panel-head">
+          <h2>Entra in una stanza</h2>
+          <span class="chip chip-gold">Partecipante</span>
+        </div>
+        <div class="join-row">
+          <input id="joinCodeInput" type="text" maxlength="120" placeholder="CODICE" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+          <button id="joinRoomBtn" type="button" class="btn btn-accent">Entra</button>
+        </div>
+        <p id="connectStatus" class="muted status-note"></p>
+        <button id="retryJoinBtn" type="button" class="btn btn-ghost hidden">Riprova connessione</button>
+      </div>
+
+      <div class="divider"><span>OPPURE CREA UNA NUOVA STANZA</span></div>
 
       <div class="panel">
         <div class="panel-head">
@@ -123,17 +148,6 @@
         <button id="createRoomBtn" type="button" class="btn btn-primary btn-lg btn-block">
           Crea Stanza
         </button>
-      </div>
-
-      <div class="divider"><span>OPPURE ENTRA IN UNA STANZA</span></div>
-
-      <div class="panel join-panel">
-        <div class="join-row">
-          <input id="joinCodeInput" type="text" maxlength="8" placeholder="CODICE" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" />
-          <button id="joinRoomBtn" type="button" class="btn btn-accent">Entra</button>
-        </div>
-        <p id="connectStatus" class="muted status-note"></p>
-        <button id="retryJoinBtn" type="button" class="btn btn-ghost hidden">Riprova connessione</button>
       </div>
     </section>
 
@@ -414,5 +428,19 @@
       </div>
     </div>
   </div>
+  <script>
+    window.addEventListener("load", function () {
+      setTimeout(function () {
+        var cssLoaded = false;
+        try {
+          cssLoaded = Boolean(getComputedStyle(document.documentElement).getPropertyValue("--surface").trim());
+        } catch (_) {}
+        if (!window.__QUIZ_APP_READY__ || !cssLoaded) {
+          var warn = document.getElementById("assetCheckBanner");
+          if (warn) warn.classList.remove("hidden");
+        }
+      }, 400);
+    });
+  </script>
 </body>
 </html>
