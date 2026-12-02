@@ -412,7 +412,6 @@ let photoQueue = [];
 let hostPhaseTimer = null;
 let hostCountdownTimer = null;
 let hostEarlyFinishTimer = null;
-let hostOpenTimeout = null;
 let hostWatchdogInterval = null;
 const clientConns = new Map(); // clientId -> DataConnection
 const peerToClient = new Map(); // conn.peer -> clientId
@@ -477,10 +476,6 @@ function clearHostTimers() {
   if (hostEarlyFinishTimer) {
     clearTimeout(hostEarlyFinishTimer);
     hostEarlyFinishTimer = null;
-  }
-  if (hostOpenTimeout) {
-    clearTimeout(hostOpenTimeout);
-    hostOpenTimeout = null;
   }
 }
 
@@ -637,17 +632,6 @@ async function createRoom() {
   lastPhaseSeq = -1;
   lastRenderedPhase = "";
 
-  const createBtn = document.getElementById("createRoomBtn");
-  const joinBtn = document.getElementById("joinRoomBtn");
-  if (createBtn) {
-    createBtn.disabled = true;
-    createBtn.textContent = "Creazione stanza...";
-  }
-  if (joinBtn) {
-    joinBtn.disabled = false;
-    joinBtn.textContent = "Entra";
-  }
-
   document.getElementById("connectStatus").textContent = "Caricamento domande e creazione stanza...";
   masterQuestions = await loadQuestions();
   requestWakeLock();
@@ -672,33 +656,9 @@ async function createRoom() {
     answerTimeMs: null
   };
 
-  const myPeer = new Peer(PEER_PREFIX + roomCode, PEER_OPTIONS);
-  peer = myPeer;
+  peer = new Peer(PEER_PREFIX + roomCode, PEER_OPTIONS);
 
-  hostOpenTimeout = setTimeout(() => {
-    hostOpenTimeout = null;
-    if (peer !== myPeer) return;
-    if (createBtn) {
-      createBtn.disabled = false;
-      createBtn.textContent = "Crea Stanza";
-    }
-    const msg = "Il server PeerJS sta impiegando troppo tempo a rispondere. Riprova tra qualche secondo.";
-    document.getElementById("connectStatus").textContent = msg;
-    showBanner(msg, "error");
-    cleanupPeer();
-    roomCode = "";
-  }, 12000);
-
-  myPeer.on("open", () => {
-    if (peer !== myPeer) return;
-    if (hostOpenTimeout) {
-      clearTimeout(hostOpenTimeout);
-      hostOpenTimeout = null;
-    }
-    if (createBtn) {
-      createBtn.disabled = false;
-      createBtn.textContent = "Crea Stanza";
-    }
+  peer.on("open", () => {
     // L'Host NON mette ?stanza= nel proprio URL: se ricaricasse la pagina
     // proverebbe a entrare come ospite nella propria stanza (ormai chiusa) e resterebbe in caricamento.
     const url = new URL(window.location.href);
@@ -712,55 +672,40 @@ async function createRoom() {
     broadcastState();
   });
 
-  myPeer.on("disconnected", () => {
-    if (peer !== myPeer) return;
+  peer.on("disconnected", () => {
     if (isHost && peer && !peer.destroyed) {
       setTimeout(() => {
-        if (peer === myPeer && !myPeer.destroyed && myPeer.disconnected) {
-          try { myPeer.reconnect(); } catch (_) {}
+        if (peer && !peer.destroyed && peer.disconnected) {
+          try { peer.reconnect(); } catch (_) {}
         }
       }, 1500);
     }
   });
 
-  myPeer.on("connection", (conn) => {
-    if (peer !== myPeer) return;
+  peer.on("connection", (conn) => {
     conn.on("open", () => {
       // Aspettiamo JOIN dal Guest, ma teniamo pronto il canale
     });
 
     conn.on("data", (msg) => {
-      if (peer !== myPeer) return;
       handleHostMessage(conn, msg);
     });
 
     conn.on("close", () => {
-      if (peer !== myPeer) return;
       handleGuestDisconnect(conn);
     });
 
     conn.on("error", () => {
-      if (peer !== myPeer) return;
       handleGuestDisconnect(conn);
     });
   });
 
-  myPeer.on("error", (err) => {
-    if (peer !== myPeer) return;
-    if (hostOpenTimeout) {
-      clearTimeout(hostOpenTimeout);
-      hostOpenTimeout = null;
-    }
+  peer.on("error", (err) => {
     if (err.type === "unavailable-id") {
       createRoom();
     } else {
-      if (createBtn) {
-        createBtn.disabled = false;
-        createBtn.textContent = "Crea Stanza";
-      }
-      const msg = "Errore di rete (" + err.type + "). Riprova tra qualche secondo.";
-      showBanner(msg, "error");
-      document.getElementById("connectStatus").textContent = msg;
+      showBanner("Errore di rete (" + err.type + "). Riprova tra qualche secondo.", "error");
+      document.getElementById("connectStatus").textContent = "";
     }
   });
 }
@@ -835,16 +780,6 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
 
   const statusEl = document.getElementById("connectStatus");
   const retryBtn = document.getElementById("retryJoinBtn");
-  const joinBtn = document.getElementById("joinRoomBtn");
-  const createBtn = document.getElementById("createRoomBtn");
-  if (createBtn) {
-    createBtn.disabled = false;
-    createBtn.textContent = "Crea Stanza";
-  }
-  if (joinBtn) {
-    joinBtn.disabled = true;
-    joinBtn.textContent = "Connessione...";
-  }
   statusEl.textContent = "Connessione alla stanza " + code + "...";
   retryBtn.classList.add("hidden");
 
@@ -856,28 +791,19 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
         statusEl.textContent = "Connessione lenta, nuovo tentativo (" + (guestReconnectAttempt + 1) + "/" + MAX_JOIN_RETRIES + ")...";
         scheduleGuestAutoReconnect("Connessione lenta alla stanza " + code + ": nuovo tentativo...");
       } else {
-        if (joinBtn) {
-          joinBtn.disabled = false;
-          joinBtn.textContent = "Entra";
-        }
-        const failMsg = "Impossibile collegarsi alla stanza " + code + ". Verifica il codice e che l'Host tenga la pagina aperta in primo piano, poi premi Riprova.";
-        statusEl.textContent = failMsg;
-        showBanner(failMsg, "error");
+        statusEl.textContent = "";
+        showBanner("Impossibile collegarsi alla stanza " + code + ". Verifica il codice e che l'Host tenga la pagina aperta in primo piano, poi premi Riprova.", "error");
         showReconnectBar("Stanza " + code + " non raggiungibile.");
       }
     }
   }, JOIN_ATTEMPT_TIMEOUT_MS);
 
-  const myPeer = new Peer(undefined, PEER_OPTIONS);
-  peer = myPeer;
+  peer = new Peer(undefined, PEER_OPTIONS);
 
-  myPeer.on("open", () => {
-    if (peer !== myPeer) return;
-    const conn = myPeer.connect(PEER_PREFIX + roomCode, { reliable: true });
-    hostConn = conn;
+  peer.on("open", () => {
+    hostConn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
 
-    conn.on("open", () => {
-      if (hostConn !== conn) return;
+    hostConn.on("open", () => {
       const url = new URL(window.location.href);
       url.searchParams.set("stanza", roomCode);
       window.history.replaceState({}, "", url);
@@ -888,19 +814,18 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
       startGuestHeartbeat();
 
       joinRetryInterval = setInterval(() => {
-        if (receivedFirstState || hostConn !== conn) {
+        if (receivedFirstState) {
           clearInterval(joinRetryInterval);
           joinRetryInterval = null;
           return;
         }
-        if (conn && conn.open) {
+        if (hostConn && hostConn.open) {
           sendJoinPacket();
         }
       }, 1500);
     });
 
-    conn.on("data", (msg) => {
-      if (hostConn !== conn) return;
+    hostConn.on("data", (msg) => {
       if (!msg || typeof msg !== "object") return;
       lastHostActivityMs = Date.now();
 
@@ -925,10 +850,6 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
             clearTimeout(guestAutoReconnectTimer);
             guestAutoReconnectTimer = null;
           }
-          if (joinBtn) {
-            joinBtn.disabled = false;
-            joinBtn.textContent = "Entra";
-          }
           statusEl.textContent = "";
           retryBtn.classList.add("hidden");
           hideBanner();
@@ -944,8 +865,7 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
       }
     });
 
-    conn.on("close", () => {
-      if (hostConn !== conn) return;
+    hostConn.on("close", () => {
       if (joinRetryInterval) {
         clearInterval(joinRetryInterval);
         joinRetryInterval = null;
@@ -955,43 +875,29 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
         joinTimeoutTimer = null;
       }
       if (!isIntentionalLeave) {
-        if (joinBtn) {
-          joinBtn.disabled = false;
-          joinBtn.textContent = "Entra";
-        }
         retryBtn.classList.remove("hidden");
         scheduleGuestAutoReconnect("Connessione persa con l'Host. Riconnessione...");
       }
     });
 
-    conn.on("error", () => {
-      if (hostConn !== conn) return;
+    hostConn.on("error", () => {
       if (!isIntentionalLeave) {
-        if (joinBtn) {
-          joinBtn.disabled = false;
-          joinBtn.textContent = "Entra";
-        }
         retryBtn.classList.remove("hidden");
         scheduleGuestAutoReconnect("Errore di rete con l'Host. Riconnessione...");
       }
     });
   });
 
-  myPeer.on("disconnected", () => {
-    if (peer !== myPeer) return;
+  peer.on("disconnected", () => {
     // Il collegamento al server di segnalazione è caduto (tipico su mobile): ritenta
-    if (!isHost && !myPeer.destroyed && !isIntentionalLeave) {
-      try { myPeer.reconnect(); } catch (_) {}
+    if (!isHost && peer && !peer.destroyed && !isIntentionalLeave) {
+      try { peer.reconnect(); } catch (_) {}
     }
   });
 
-  myPeer.on("error", (err) => {
-    if (peer !== myPeer) return;
+  peer.on("error", (err) => {
     clearGuestTimers();
-    if (joinBtn) {
-      joinBtn.disabled = false;
-      joinBtn.textContent = "Entra";
-    }
+    statusEl.textContent = "";
     retryBtn.classList.remove("hidden");
     const retriable = ["peer-unavailable", "network", "server-error", "socket-error", "socket-closed", "webrtc"].includes(err.type);
     if (retriable && guestReconnectAttempt < MAX_JOIN_RETRIES) {
@@ -1001,14 +907,10 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
       return;
     }
     if (err.type === "peer-unavailable") {
-      const msg = 'Stanza "' + roomCode + '" non trovata. Controlla il codice o chiedi all\'Host di tenere la pagina aperta in primo piano.';
-      statusEl.textContent = msg;
-      showBanner(msg, "error");
+      showBanner('Stanza "' + roomCode + '" non trovata. Controlla il codice o chiedi all\'Host di tenere la pagina aperta in primo piano.', "error");
       showReconnectBar('Stanza "' + roomCode + '" non trovata.');
     } else {
-      const msg = "Errore di connessione (" + err.type + "). Riprova.";
-      statusEl.textContent = msg;
-      showBanner(msg, "error");
+      showBanner("Errore di connessione (" + err.type + "). Riprova.", "error");
       showReconnectBar("Errore di rete (" + err.type + ").");
     }
   });
@@ -2315,18 +2217,6 @@ function bindEvents() {
     const url = new URL(window.location.href);
     url.searchParams.delete("stanza");
     window.history.replaceState({}, "", url);
-    const createBtn = document.getElementById("createRoomBtn");
-    const joinBtn = document.getElementById("joinRoomBtn");
-    if (createBtn) {
-      createBtn.disabled = false;
-      createBtn.textContent = "Crea Stanza";
-    }
-    if (joinBtn) {
-      joinBtn.disabled = false;
-      joinBtn.textContent = "Entra";
-    }
-    document.getElementById("connectStatus").textContent = "";
-    document.getElementById("retryJoinBtn").classList.add("hidden");
     hideBanner();
     hideReconnectBar();
     showStartScreen();
