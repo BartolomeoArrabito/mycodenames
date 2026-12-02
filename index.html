@@ -2,7 +2,11 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="format-detection" content="telephone=no" />
   <title>Quiz Party — Multiplayer</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -18,6 +22,11 @@
     </div>
 
     <div id="globalBanner" class="banner hidden" role="status" aria-live="polite"></div>
+
+    <div id="reconnectBar" class="reconnect-bar hidden" role="alert">
+      <span id="reconnectText">Connessione persa con l'Host.</span>
+      <button id="globalReconnectBtn" type="button" class="btn btn-accent btn-sm">🔄 Riconnetti</button>
+    </div>
 
     <!-- ======= 1. SCHERMATA INIZIALE ======= -->
     <section id="startScreen" class="screen start-card">
@@ -119,7 +128,7 @@
 
       <div class="panel join-panel">
         <div class="join-row">
-          <input id="joinCodeInput" type="text" maxlength="8" placeholder="CODICE" autocomplete="off" autocapitalize="characters" />
+          <input id="joinCodeInput" type="text" maxlength="8" placeholder="CODICE" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" />
           <button id="joinRoomBtn" type="button" class="btn btn-accent">Entra</button>
         </div>
         <p id="connectStatus" class="muted status-note"></p>
@@ -135,10 +144,10 @@
           <p id="roleBadge" class="muted">Connesso</p>
         </div>
         <div class="lobby-actions">
-          <div class="room-badge">
+          <button id="roomCodeCopyBtn" type="button" class="room-badge" title="Tocca per copiare il codice">
             <span class="muted">STANZA</span>
             <strong id="lobbyRoomCode">-----</strong>
-          </div>
+          </button>
           <button id="copyInviteBtn" type="button" class="btn btn-primary">Condividi Link</button>
           <button id="editSettingsBtn" type="button" class="btn btn-ghost hidden">Impostazioni</button>
           <button id="leaveRoomBtn" type="button" class="btn btn-danger-ghost">Esci</button>
@@ -156,7 +165,7 @@
           <div id="playerProfileControls">
             <div class="field">
               <label for="nicknameInput">Nickname</label>
-              <input id="nicknameInput" type="text" maxlength="20" placeholder="Scrivi il tuo nome..." />
+              <input id="nicknameInput" type="text" maxlength="20" placeholder="Scrivi il tuo nome..." autocomplete="nickname" enterkeyhint="done" />
             </div>
             <button id="readyBtn" type="button" class="btn btn-success btn-lg btn-block">
               Sono pronto
@@ -208,7 +217,7 @@
       <div id="midGameNameBar" class="panel midgame-name-bar hidden">
         <span class="muted">Entrato a partita iniziata — imposta il tuo nickname prima della prossima domanda:</span>
         <div class="midgame-name-row">
-          <input id="midGameNicknameInput" type="text" maxlength="20" placeholder="Il tuo nickname" />
+          <input id="midGameNicknameInput" type="text" maxlength="20" placeholder="Il tuo nickname" autocomplete="nickname" enterkeyhint="done" />
           <button id="midGameSaveNameBtn" type="button" class="btn btn-primary btn-sm">Salva</button>
         </div>
       </div>
@@ -273,6 +282,7 @@
             <span id="transitionNextBadge" class="chip chip-gold">Prossima: Domanda 2 / 7</span>
             <div class="transition-frame">
               <img id="transitionPhoto" alt="Ricordo tra una domanda e l'altra" />
+              <div id="transitionFallback" class="transition-fallback hidden">⚡ Preparati alla prossima domanda!</div>
             </div>
             <div class="transition-bottom">
               <div class="timer-track">

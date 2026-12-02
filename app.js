@@ -110,6 +110,7 @@ const myClientId = getOrCreateClientId();
 /* ======= EFFETTI AUDIO WEB AUDIO API ======= */
 const SoundFX = {
   ctx: null,
+  unlocked: false,
   muted: (() => {
     try {
       return localStorage.getItem("quiz_paola_muted") === "true";
@@ -129,6 +130,24 @@ const SoundFX = {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  },
+
+  unlock() {
+    if (this.unlocked) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      if (!this.ctx) this.ctx = new AudioCtx();
+      if (this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+      const buffer = this.ctx.createBuffer(1, 1, 22050);
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(this.ctx.destination);
+      source.start(0);
+      this.unlocked = true;
+    } catch (_) {}
   },
 
   tone(freq, durationSec, type = "sine", gainLevel = 0.14, delaySec = 0) {
@@ -232,6 +251,38 @@ function hideBanner() {
   const el = document.getElementById("globalBanner");
   el.className = "banner hidden";
   el.textContent = "";
+}
+
+function showReconnectBar(msg) {
+  const bar = document.getElementById("reconnectBar");
+  const txt = document.getElementById("reconnectText");
+  if (!bar || !txt) return;
+  txt.textContent = msg || "Connessione persa con l'Host.";
+  bar.classList.remove("hidden");
+}
+
+function hideReconnectBar() {
+  const bar = document.getElementById("reconnectBar");
+  if (bar) bar.classList.add("hidden");
+}
+
+function fallbackCopyText(text) {
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch (_) {
+    return false;
+  }
 }
 
 function calculatePoints(isCorrect, responseMs, timerSec) {
@@ -338,6 +389,12 @@ let roomCode = "";
 let receivedFirstState = false;
 let joinRetryInterval = null;
 let joinTimeoutTimer = null;
+let guestHeartbeatInterval = null;
+let guestAutoReconnectTimer = null;
+let guestReconnectAttempt = 0;
+let lastHostActivityMs = 0;
+let isIntentionalLeave = false;
+let wakeLockSentinel = null;
 
 // Stato privato dell'Host
 let masterQuestions = [];
@@ -345,6 +402,8 @@ let activeDeck = [];
 let photoQueue = [];
 let hostPhaseTimer = null;
 let hostCountdownTimer = null;
+let hostEarlyFinishTimer = null;
+let hostWatchdogInterval = null;
 const clientConns = new Map(); // clientId -> DataConnection
 const peerToClient = new Map(); // conn.peer -> clientId
 
@@ -353,6 +412,8 @@ let hostState = createEmptyHostState();
 // Stato pubblico sincronizzato lato client (Host incluso tramite render)
 let publicState = null;
 let lastPhaseSeq = -1;
+let lastRenderedPhase = "";
+let renderedQuestionKey = "";
 let localPhaseEndWallMs = 0;
 let localPhaseTotalMs = 0;
 let localAnswer = { questionIndex: -1, optionIndex: null };
@@ -403,6 +464,35 @@ function clearHostTimers() {
     clearInterval(hostCountdownTimer);
     hostCountdownTimer = null;
   }
+  if (hostEarlyFinishTimer) {
+    clearTimeout(hostEarlyFinishTimer);
+    hostEarlyFinishTimer = null;
+  }
+}
+
+function stopHostWatchdog() {
+  if (hostWatchdogInterval) {
+    clearInterval(hostWatchdogInterval);
+    hostWatchdogInterval = null;
+  }
+}
+
+function startHostWatchdog() {
+  stopHostWatchdog();
+  hostWatchdogInterval = setInterval(checkHostPhaseDeadline, 1000);
+}
+
+function checkHostPhaseDeadline() {
+  if (!isHost || hostState.phaseEndMs <= 0) return;
+  if (Date.now() < hostState.phaseEndMs) return;
+
+  if (hostState.phase === "QUESTION") {
+    finishQuestion();
+  } else if (hostState.phase === "RESULT") {
+    advanceAfterResult();
+  } else if (hostState.phase === "TRANSITION") {
+    startQuestion(hostState.questionIndex + 1);
+  }
 }
 
 function clearGuestTimers() {
@@ -414,10 +504,38 @@ function clearGuestTimers() {
     clearTimeout(joinTimeoutTimer);
     joinTimeoutTimer = null;
   }
+  if (guestHeartbeatInterval) {
+    clearInterval(guestHeartbeatInterval);
+    guestHeartbeatInterval = null;
+  }
+  if (guestAutoReconnectTimer) {
+    clearTimeout(guestAutoReconnectTimer);
+    guestAutoReconnectTimer = null;
+  }
+}
+
+async function requestWakeLock() {
+  if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+  try {
+    if (wakeLockSentinel && !wakeLockSentinel.released) return;
+    wakeLockSentinel = await navigator.wakeLock.request("screen");
+    wakeLockSentinel.addEventListener("release", () => {
+      wakeLockSentinel = null;
+    });
+  } catch (_) {}
+}
+
+async function releaseWakeLock() {
+  if (!wakeLockSentinel) return;
+  try {
+    await wakeLockSentinel.release();
+  } catch (_) {}
+  wakeLockSentinel = null;
 }
 
 function cleanupPeer() {
   clearHostTimers();
+  stopHostWatchdog();
   clearGuestTimers();
   if (hostConn) {
     try { hostConn.close(); } catch (_) {}
@@ -433,14 +551,17 @@ function cleanupPeer() {
     peer = null;
   }
   receivedFirstState = false;
+  renderedQuestionKey = "";
 }
 
 /* ======= RICONNESSIONE MOBILE ======= */
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible") return;
-  if (!roomCode) return;
+function checkMobileReconnection() {
+  if (!roomCode || isIntentionalLeave) return;
+
+  requestWakeLock();
 
   if (isHost) {
+    checkHostPhaseDeadline();
     if (peer && peer.disconnected && !peer.destroyed) {
       showBanner("Riconnessione della stanza in corso...", "info");
       try { peer.reconnect(); } catch (_) {}
@@ -448,13 +569,26 @@ document.addEventListener("visibilitychange", () => {
     return;
   }
 
-  // Guest di ritorno da WhatsApp/altra app
   const connClosed = !hostConn || !hostConn.open;
   const peerBroken = !peer || peer.destroyed || peer.disconnected;
-  if (connClosed || peerBroken) {
-    showBanner("Riconnessione alla stanza in corso...", "info");
+  const staleHeartbeat = receivedFirstState && lastHostActivityMs > 0 && Date.now() - lastHostActivityMs > 20000;
+  if (connClosed || peerBroken || staleHeartbeat) {
+    showReconnectBar("Riconnessione alla stanza in corso...");
     joinRoom(roomCode, true);
   }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  checkMobileReconnection();
+});
+
+window.addEventListener("pageshow", () => {
+  checkMobileReconnection();
+});
+
+window.addEventListener("online", () => {
+  checkMobileReconnection();
 });
 
 window.addEventListener("beforeunload", (e) => {
@@ -466,9 +600,16 @@ window.addEventListener("beforeunload", (e) => {
 
 /* ======= CREAZIONE STANZA (HOST) ======= */
 async function createRoom() {
+  if (typeof Peer === "undefined") {
+    showBanner("Libreria PeerJS non caricata. Controlla la connessione Internet e ricarica la pagina.", "error");
+    return;
+  }
+
   SoundFX.ensureCtx();
   cleanupPeer();
   hideBanner();
+  hideReconnectBar();
+  isIntentionalLeave = false;
 
   isHost = true;
   hostState = createEmptyHostState();
@@ -476,9 +617,11 @@ async function createRoom() {
   hostState.roomCode = roomCode;
   localAnswer = { questionIndex: -1, optionIndex: null };
   lastPhaseSeq = -1;
+  lastRenderedPhase = "";
 
   document.getElementById("connectStatus").textContent = "Caricamento domande e creazione stanza...";
   masterQuestions = await loadQuestions();
+  requestWakeLock();
 
   const savedName = getSavedNickname().trim();
   const hostName = savedName || (hostState.settings.hostPlays ? "Host" : "Presentatore");
@@ -509,6 +652,7 @@ async function createRoom() {
 
     document.getElementById("connectStatus").textContent = "";
     document.getElementById("roleBadge").textContent = "Sei l'Host — tieni aperta questa pagina";
+    startHostWatchdog();
     showLobbyScreen();
     broadcastState();
   });
@@ -552,7 +696,48 @@ async function createRoom() {
 }
 
 /* ======= INGRESSO STANZA (GUEST) ======= */
+function scheduleGuestAutoReconnect(reasonMsg) {
+  if (isHost || isIntentionalLeave || !roomCode) return;
+  showReconnectBar(reasonMsg || "Connessione interrotta. Riconnessione automatica...");
+  if (guestAutoReconnectTimer) return;
+  if (guestReconnectAttempt >= 4) {
+    showReconnectBar("Connessione persa con l'Host. Tocca Riconnetti.");
+    return;
+  }
+
+  const delays = [1500, 3000, 5000, 7000];
+  const waitMs = delays[guestReconnectAttempt] || 5000;
+  guestReconnectAttempt += 1;
+
+  guestAutoReconnectTimer = setTimeout(() => {
+    guestAutoReconnectTimer = null;
+    if (!isHost && !isIntentionalLeave && roomCode) {
+      joinRoom(roomCode, true);
+    }
+  }, waitMs);
+}
+
+function startGuestHeartbeat() {
+  if (guestHeartbeatInterval) clearInterval(guestHeartbeatInterval);
+  guestHeartbeatInterval = setInterval(() => {
+    if (isHost || isIntentionalLeave || !roomCode) return;
+    if (hostConn && hostConn.open) {
+      try {
+        hostConn.send({ type: "PING", clientId: myClientId });
+      } catch (_) {}
+    }
+    if (receivedFirstState && lastHostActivityMs > 0 && Date.now() - lastHostActivityMs > 22000) {
+      scheduleGuestAutoReconnect("Connessione mobile silenziosa: riconnessione...");
+    }
+  }, 8000);
+}
+
 function joinRoom(codeRaw, isSilentReconnect = false) {
+  if (typeof Peer === "undefined") {
+    showBanner("Libreria PeerJS non caricata. Controlla la connessione Internet e ricarica la pagina.", "error");
+    return;
+  }
+
   SoundFX.ensureCtx();
   const code = String(codeRaw || "").trim().toUpperCase();
   if (!code) {
@@ -561,11 +746,18 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
   }
 
   cleanupPeer();
-  if (!isSilentReconnect) hideBanner();
+  if (!isSilentReconnect) {
+    hideBanner();
+    hideReconnectBar();
+    guestReconnectAttempt = 0;
+  }
+  isIntentionalLeave = false;
 
   isHost = false;
   roomCode = code;
   receivedFirstState = false;
+  lastHostActivityMs = Date.now();
+  requestWakeLock();
 
   const statusEl = document.getElementById("connectStatus");
   const retryBtn = document.getElementById("retryJoinBtn");
@@ -575,6 +767,7 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
   joinTimeoutTimer = setTimeout(() => {
     if (!receivedFirstState) {
       showBanner("Connessione lenta o stanza " + code + " non trovata. Assicurati che l'Host sia online.", "error");
+      showReconnectBar("Stanza " + code + " non raggiungibile al momento.");
       retryBtn.classList.remove("hidden");
     }
   }, 15000);
@@ -590,7 +783,9 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
       window.history.replaceState({}, "", url);
 
       document.getElementById("roleBadge").textContent = "Connesso alla stanza";
+      lastHostActivityMs = Date.now();
       sendJoinPacket();
+      startGuestHeartbeat();
 
       joinRetryInterval = setInterval(() => {
         if (receivedFirstState) {
@@ -606,13 +801,33 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
 
     hostConn.on("data", (msg) => {
       if (!msg || typeof msg !== "object") return;
+      lastHostActivityMs = Date.now();
+
+      if (msg.type === "PONG") {
+        hideReconnectBar();
+        return;
+      }
+
       if (msg.type === "STATE") {
         if (!receivedFirstState) {
           receivedFirstState = true;
-          clearGuestTimers();
+          guestReconnectAttempt = 0;
+          if (joinRetryInterval) {
+            clearInterval(joinRetryInterval);
+            joinRetryInterval = null;
+          }
+          if (joinTimeoutTimer) {
+            clearTimeout(joinTimeoutTimer);
+            joinTimeoutTimer = null;
+          }
+          if (guestAutoReconnectTimer) {
+            clearTimeout(guestAutoReconnectTimer);
+            guestAutoReconnectTimer = null;
+          }
           statusEl.textContent = "";
           retryBtn.classList.add("hidden");
           hideBanner();
+          hideReconnectBar();
         }
         applyPublicState(msg.state);
       } else if (msg.type === "YOUR_ANSWER") {
@@ -625,14 +840,25 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
     });
 
     hostConn.on("close", () => {
-      clearGuestTimers();
-      showBanner("Connessione persa con l'Host. Premi Riprova o torna sulla pagina.", "error");
-      retryBtn.classList.remove("hidden");
+      if (joinRetryInterval) {
+        clearInterval(joinRetryInterval);
+        joinRetryInterval = null;
+      }
+      if (joinTimeoutTimer) {
+        clearTimeout(joinTimeoutTimer);
+        joinTimeoutTimer = null;
+      }
+      if (!isIntentionalLeave) {
+        retryBtn.classList.remove("hidden");
+        scheduleGuestAutoReconnect("Connessione persa con l'Host. Riconnessione...");
+      }
     });
 
     hostConn.on("error", () => {
-      clearGuestTimers();
-      retryBtn.classList.remove("hidden");
+      if (!isIntentionalLeave) {
+        retryBtn.classList.remove("hidden");
+        scheduleGuestAutoReconnect("Errore di rete con l'Host. Riconnessione...");
+      }
     });
   });
 
@@ -640,8 +866,10 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
     clearGuestTimers();
     if (err.type === "peer-unavailable") {
       showBanner('Stanza "' + roomCode + '" non trovata. Controlla il codice o chiedi all\'Host di rimanere nella pagina.', "error");
+      showReconnectBar('Stanza "' + roomCode + '" non trovata.');
     } else {
       showBanner("Errore di connessione (" + err.type + "). Riprova.", "error");
+      showReconnectBar("Errore di rete (" + err.type + ").");
     }
     statusEl.textContent = "";
     retryBtn.classList.remove("hidden");
@@ -658,12 +886,17 @@ function sendJoinPacket() {
 }
 
 function sendToHost(msg) {
+  const payload = { ...msg, clientId: myClientId };
   if (isHost) {
-    handleHostMessage(null, { ...msg, clientId: myClientId });
+    handleHostMessage(null, payload);
   } else if (hostConn && hostConn.open) {
-    hostConn.send(msg);
+    try {
+      hostConn.send(payload);
+    } catch (_) {
+      showReconnectBar("Connessione con l'Host momentaneamente assente.");
+    }
   } else {
-    showBanner("Connessione con l'Host momentaneamente assente...", "error");
+    showReconnectBar("Connessione con l'Host momentaneamente assente.");
   }
 }
 
@@ -785,7 +1018,17 @@ function handleGuestDisconnect(conn) {
 
 function handleHostMessage(conn, msg) {
   if (!isHost || !msg || typeof msg !== "object") return;
-  const cid = conn ? String(msg.clientId || "") : myClientId;
+
+  if (conn && msg.type === "PING") {
+    if (conn.open) {
+      try { conn.send({ type: "PONG" }); } catch (_) {}
+    }
+    return;
+  }
+
+  const cid = conn
+    ? (peerToClient.get(conn.peer) || (msg.type === "JOIN" ? String(msg.clientId || "") : ""))
+    : myClientId;
   if (!cid) return;
 
   if (conn && msg.type === "JOIN") {
@@ -854,7 +1097,8 @@ function handleHostMessage(conn, msg) {
       if (!p) break;
       const canEdit =
         (hostState.phase === "LOBBY" && !p.ready) ||
-        (p.waitingNextQuestion && hostState.phase !== "LOBBY");
+        (p.waitingNextQuestion && hostState.phase !== "LOBBY") ||
+        (hostState.phase === "RESULT" || hostState.phase === "TRANSITION");
       if (!canEdit) break;
 
       const clean = String(msg.name || "").trim().slice(0, 20);
@@ -920,6 +1164,7 @@ function handleHostMessage(conn, msg) {
 
     case "ANSWER": {
       if (hostState.phase !== "QUESTION") break;
+      if (msg.questionIndex !== undefined && msg.questionIndex !== hostState.questionIndex) break;
       const p = hostState.players[cid];
       if (!p || p.isPresenter || p.waitingNextQuestion) break;
       if (p.currentAnswer !== null) break;
@@ -1132,8 +1377,13 @@ function checkEarlyFinish() {
     (p) => p.connected && !p.isPresenter && !p.waitingNextQuestion
   );
   if (active.length === 0) return;
-  if (active.every((p) => p.currentAnswer !== null)) {
-    finishQuestion();
+  if (active.every((p) => p.currentAnswer !== null) && !hostEarlyFinishTimer) {
+    hostEarlyFinishTimer = setTimeout(() => {
+      hostEarlyFinishTimer = null;
+      if (hostState.phase === "QUESTION") {
+        finishQuestion();
+      }
+    }, 350);
   }
 }
 
@@ -1155,7 +1405,8 @@ function finishQuestion() {
       p.currentAnswer !== null && q.correctIndices.includes(p.currentAnswer);
 
     if (isCorrect) {
-      const pts = calculatePoints(true, p.answerTimeMs || timerSec * 1000, timerSec);
+      const respMs = p.answerTimeMs != null ? p.answerTimeMs : timerSec * 1000;
+      const pts = calculatePoints(true, respMs, timerSec);
       p.score += pts;
       p.lastRoundPoints = pts;
       p.lastAnswerCorrect = true;
@@ -1301,6 +1552,22 @@ function applyPublicState(state) {
   if (state.phase === "FINISHED" && lastPodiumSoundSeq !== state.phaseSeq) {
     lastPodiumSoundSeq = state.phaseSeq;
     SoundFX.podium();
+  }
+
+  if (state.phase !== "FINISHED") {
+    const confetti = document.getElementById("confettiContainer");
+    if (confetti && confetti.childElementCount > 0) {
+      confetti.innerHTML = "";
+    }
+  }
+
+  if (state.phase !== lastRenderedPhase) {
+    lastRenderedPhase = state.phase;
+    try {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (_) {
+      window.scrollTo(0, 0);
+    }
   }
 
   ensureUiTimerLoop();
@@ -1504,13 +1771,21 @@ function renderGame() {
   }
 
   const midBar = document.getElementById("midGameNameBar");
-  const showMidName = Boolean(me && me.waitingNextQuestion && s.phase === "QUESTION");
+  const showMidName = Boolean(
+    me &&
+    me.waitingNextQuestion &&
+    (s.phase === "QUESTION" || s.phase === "RESULT")
+  );
   midBar.classList.toggle("hidden", !showMidName);
   if (showMidName) {
     const inp = document.getElementById("midGameNicknameInput");
     if (document.activeElement !== inp && !inp.value) {
       inp.value = me.name;
     }
+  }
+
+  if (s.phase !== "QUESTION") {
+    renderedQuestionKey = "";
   }
 
   document.getElementById("questionView").classList.toggle("hidden", s.phase !== "QUESTION");
@@ -1576,30 +1851,49 @@ function renderQuestionView() {
   }
 
   const grid = document.getElementById("optionsGrid");
-  grid.innerHTML = "";
-  q.options.forEach((optText, idx) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
+  const qKey = s.phaseSeq + "-" + s.questionIndex;
+
+  if (renderedQuestionKey !== qKey) {
+    renderedQuestionKey = qKey;
+    grid.innerHTML = "";
+    q.options.forEach((optText, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const colorClass = "opt-" + (idx % 6);
+      btn.className = "option-btn " + colorClass;
+      btn.innerHTML =
+        '<span class="option-shape">' + OPTION_SHAPES[idx % OPTION_SHAPES.length] + "</span>" +
+        "<span>" + escapeHtml(optText) + "</span>";
+
+      btn.addEventListener("click", () => {
+        const curMe = publicState && publicState.players.find((p) => p.id === myClientId);
+        const alreadyLocked = Boolean(
+          !curMe ||
+          curMe.isPresenter ||
+          curMe.waitingNextQuestion ||
+          curMe.answered ||
+          (localAnswer.questionIndex === publicState.questionIndex && localAnswer.optionIndex !== null)
+        );
+        if (alreadyLocked) return;
+
+        SoundFX.ensureCtx();
+        SoundFX.lockIn();
+        localAnswer = { questionIndex: publicState.questionIndex, optionIndex: idx };
+        sendToHost({ type: "ANSWER", questionIndex: publicState.questionIndex, optionIndex: idx });
+        renderQuestionView();
+      });
+
+      grid.appendChild(btn);
+    });
+  }
+
+  const buttons = grid.querySelectorAll(".option-btn");
+  buttons.forEach((btn, idx) => {
     const colorClass = "opt-" + (idx % 6);
     const isSelected = chosenLocal === idx;
     const isDimmed = isLocked && chosenLocal !== null && !isSelected;
-
     btn.className = "option-btn " + colorClass + (isSelected ? " selected" : "") + (isDimmed ? " dimmed" : "");
     btn.disabled = isLocked;
-    btn.innerHTML =
-      '<span class="option-shape">' + OPTION_SHAPES[idx % OPTION_SHAPES.length] + "</span>" +
-      "<span>" + escapeHtml(optText) + "</span>";
-
-    btn.addEventListener("click", () => {
-      if (isLocked) return;
-      SoundFX.ensureCtx();
-      SoundFX.lockIn();
-      localAnswer = { questionIndex: s.questionIndex, optionIndex: idx };
-      sendToHost({ type: "ANSWER", optionIndex: idx });
-      renderQuestionView();
-    });
-
-    grid.appendChild(btn);
   });
 
   document.getElementById("hostQuestionControls").classList.toggle("hidden", !isHost);
@@ -1663,9 +1957,16 @@ function renderTransitionView() {
   const photoPath = s.transition.photo ? encodeURI(s.transition.photo) : "";
   const img = document.getElementById("transitionPhoto");
   const backdrop = document.getElementById("transitionBackdrop");
+  const fallback = document.getElementById("transitionFallback");
 
   if (photoPath) {
     if (img.getAttribute("src") !== photoPath) {
+      img.classList.remove("hidden");
+      if (fallback) fallback.classList.add("hidden");
+      img.onerror = () => {
+        img.classList.add("hidden");
+        if (fallback) fallback.classList.remove("hidden");
+      };
       img.src = photoPath;
       // Riavvia animazione zoom fluido
       img.style.animation = "none";
@@ -1673,6 +1974,9 @@ function renderTransitionView() {
       img.style.animation = "";
     }
     backdrop.style.backgroundImage = 'url("' + photoPath + '")';
+  } else {
+    img.classList.add("hidden");
+    if (fallback) fallback.classList.remove("hidden");
   }
 
   document.getElementById("skipTransitionBtn").classList.toggle("hidden", !isHost);
@@ -1794,7 +2098,33 @@ function bindEvents() {
 
   document.getElementById("retryJoinBtn").addEventListener("click", () => {
     const code = document.getElementById("joinCodeInput").value || roomCode;
+    guestReconnectAttempt = 0;
     joinRoom(code);
+  });
+
+  document.getElementById("globalReconnectBtn").addEventListener("click", () => {
+    const code = roomCode || document.getElementById("joinCodeInput").value;
+    if (!code) return;
+    guestReconnectAttempt = 0;
+    joinRoom(code, false);
+  });
+
+  document.getElementById("roomCodeCopyBtn").addEventListener("click", async () => {
+    if (!roomCode) return;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(roomCode);
+      copied = true;
+    } catch (_) {
+      copied = fallbackCopyText(roomCode);
+    }
+    if (copied) {
+      const codeEl = document.getElementById("lobbyRoomCode");
+      codeEl.textContent = "COPIATO!";
+      setTimeout(() => {
+        if (codeEl) codeEl.textContent = roomCode || "-----";
+      }, 1400);
+    }
   });
 
   document.getElementById("copyInviteBtn").addEventListener("click", async () => {
@@ -1810,17 +2140,26 @@ function bindEvents() {
           url: shareUrl
         });
         return;
-      } catch (_) {}
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
     }
 
+    let copied = false;
     try {
       await navigator.clipboard.writeText(shareUrl);
+      copied = true;
+    } catch (_) {
+      copied = fallbackCopyText(shareUrl);
+    }
+
+    if (copied) {
       const btn = document.getElementById("copyInviteBtn");
       btn.textContent = "Link Copiato!";
       setTimeout(() => {
         btn.textContent = "Condividi Link";
       }, 1800);
-    } catch (_) {
+    } else {
       window.prompt("Copia questo link e invialo agli amici:", shareUrl);
     }
   });
@@ -1829,7 +2168,9 @@ function bindEvents() {
     if (isHost && !window.confirm("Se esci chiuderai la stanza per tutti. Continuare?")) {
       return;
     }
+    isIntentionalLeave = true;
     cleanupPeer();
+    releaseWakeLock();
     roomCode = "";
     publicState = null;
     isHost = false;
@@ -1837,6 +2178,7 @@ function bindEvents() {
     url.searchParams.delete("stanza");
     window.history.replaceState({}, "", url);
     hideBanner();
+    hideReconnectBar();
     showStartScreen();
   });
 
@@ -1844,6 +2186,19 @@ function bindEvents() {
     const val = e.target.value.slice(0, 20);
     saveNickname(val);
     sendToHost({ type: "UPDATE_NAME", name: val });
+  });
+
+  document.getElementById("nicknameInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.target.blur();
+    }
+  });
+
+  document.getElementById("midGameNicknameInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      document.getElementById("midGameSaveNameBtn").click();
+      e.target.blur();
+    }
   });
 
   document.getElementById("readyBtn").addEventListener("click", () => {
@@ -1919,6 +2274,12 @@ function bindEvents() {
     document.getElementById("settingsModal").classList.add("hidden");
   });
 
+  document.getElementById("settingsModal").addEventListener("click", (e) => {
+    if (e.target && e.target.id === "settingsModal") {
+      document.getElementById("settingsModal").classList.add("hidden");
+    }
+  });
+
   document.getElementById("saveModalBtn").addEventListener("click", () => {
     const nextSettings = {
       title: document.getElementById("mTitle").value.trim() || "Quiz tra Amici",
@@ -1940,6 +2301,16 @@ function bindEvents() {
 (function init() {
   updateMuteUI();
   bindEvents();
+
+  const unlockAudioOnce = () => {
+    SoundFX.unlock();
+    document.removeEventListener("touchstart", unlockAudioOnce);
+    document.removeEventListener("pointerdown", unlockAudioOnce);
+    document.removeEventListener("keydown", unlockAudioOnce);
+  };
+  document.addEventListener("touchstart", unlockAudioOnce, { passive: true });
+  document.addEventListener("pointerdown", unlockAudioOnce, { passive: true });
+  document.addEventListener("keydown", unlockAudioOnce, { passive: true });
 
   const params = new URLSearchParams(window.location.search);
   const roomFromUrl = (params.get("stanza") || "").trim().toUpperCase();

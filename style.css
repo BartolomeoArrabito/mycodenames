@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #0b1020;
   --bg-glow-1: rgba(99, 102, 241, 0.16);
   --bg-glow-2: rgba(245, 158, 11, 0.12);
@@ -42,9 +43,12 @@
 html, body {
   min-height: 100%;
   overflow-x: hidden;
+  overscroll-behavior-y: contain;
 }
 
 body {
+  min-height: 100vh;
+  min-height: 100dvh;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
   background-color: var(--bg);
   background-image:
@@ -52,7 +56,10 @@ body {
     radial-gradient(circle at 85% 90%, var(--bg-glow-2), transparent 45%);
   color: var(--text);
   line-height: 1.45;
-  padding: 12px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-right: max(12px, env(safe-area-inset-right));
+  padding-bottom: max(22px, env(safe-area-inset-bottom));
+  padding-left: max(12px, env(safe-area-inset-left));
   touch-action: manipulation;
 }
 
@@ -130,6 +137,21 @@ body {
   background: var(--success-soft);
   border-color: rgba(22, 163, 74, 0.45);
   color: #bbf7d0;
+}
+
+.reconnect-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(220, 38, 38, 0.22);
+  border: 1.5px solid rgba(245, 158, 11, 0.65);
+  color: #fef3c7;
+  font-size: 0.92rem;
+  font-weight: 700;
 }
 
 .screen {
@@ -251,6 +273,11 @@ select:disabled {
   cursor: not-allowed;
 }
 
+option {
+  background-color: #151d36;
+  color: #f8fafc;
+}
+
 .checks-stack {
   display: flex;
   flex-direction: column;
@@ -293,8 +320,10 @@ select:disabled {
   transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
 }
 
-.btn:hover:not(:disabled) {
-  filter: brightness(1.08);
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
 }
 
 .btn:active:not(:disabled) {
@@ -416,6 +445,18 @@ select:disabled {
   border-radius: 10px;
   padding: 7px 12px;
   min-height: 46px;
+}
+
+button.room-badge {
+  cursor: pointer;
+  color: var(--text);
+  font-family: inherit;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+button.room-badge:active {
+  transform: scale(0.97);
+  border-color: var(--accent);
 }
 
 .room-badge strong {
@@ -936,12 +977,25 @@ select:disabled {
 
 .transition-frame img {
   max-width: 100%;
-  max-height: 58vh;
+  max-height: 50vh;
+  max-height: 50dvh;
   object-fit: contain;
   border-radius: 14px;
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
   border: 2px solid rgba(255, 255, 255, 0.16);
   animation: photoZoom 5s ease-out forwards;
+}
+
+.transition-fallback {
+  padding: 36px 20px;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #fde68a;
+  background: rgba(21, 29, 54, 0.72);
+  border: 1px solid var(--surface-border);
+  border-radius: 14px;
+  width: 100%;
 }
 
 .transition-bottom {
@@ -1063,15 +1117,21 @@ select:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 14px;
+  padding-top: max(14px, env(safe-area-inset-top));
+  padding-right: max(14px, env(safe-area-inset-right));
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+  padding-left: max(14px, env(safe-area-inset-left));
+  overscroll-behavior: contain;
   z-index: 50;
 }
 
 .modal-card {
   width: 100%;
   max-width: 580px;
-  max-height: 90vh;
+  max-height: 85vh;
+  max-height: 85dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--surface);
   border: 1px solid var(--surface-border);
   border-radius: 16px;
@@ -1116,10 +1176,29 @@ select:disabled {
 
 @media (max-width: 520px) {
   body {
-    padding: 8px;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-right: max(8px, env(safe-area-inset-right));
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+    padding-left: max(8px, env(safe-area-inset-left));
+  }
+  .app-shell {
+    gap: 9px;
+  }
+  .subview {
+    gap: 10px;
   }
   .panel {
-    padding: 13px;
+    padding: 12px;
+    gap: 11px;
+  }
+  .question-card {
+    padding: 14px 12px;
+  }
+  .lobby-actions {
+    width: 100%;
+  }
+  .result-footer .btn {
+    width: 100%;
   }
   .settings-grid,
   .options-grid,
@@ -1128,6 +1207,8 @@ select:disabled {
     grid-template-columns: 1fr;
   }
   .option-btn {
-    min-height: 68px;
+    min-height: 62px;
+    padding: 12px 14px;
+    font-size: 0.98rem;
   }
 }
