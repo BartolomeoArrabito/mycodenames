@@ -1,0 +1,45 @@
+# Formato delle domande:
+# - Ogni blocco è separato da almeno una riga vuota.
+# - Opzionale: [secondi] all'inizio della prima riga per impostare il timer della domanda (es. [15]).
+# - Opzionale: una riga "IMG: percorso/immagine.jpg" per mostrare un'immagine dentro la domanda.
+# - Prefisso * davanti alla risposta esatta (supporta da 2 a 6 opzioni, anche Vero/Falso).
+# - Le righe che iniziano con # vengono ignorate.
+
+Qual è il linguaggio di programmazione creato da Guido van Rossum?
+Java
+*Python
+C++
+Rust
+
+[15] In che anno è uscito il primo iPhone?
+2005
+*2007
+2008
+2010
+
+Il Sole è una stella più grande di Giove.
+*Vero
+Falso
+
+[25] Quale pianeta del Sistema Solare ha il giorno più lungo (rotazione più lenta sul proprio asse)?
+Marte
+*Venere
+Nettuno
+Mercurio
+
+Quale tra queste città italiane NON è sul mare?
+Napoli
+Genova
+*Bologna
+Palermo
+
+[15] Quanti colori ci sono nell'arcobaleno classico secondo Newton?
+5
+*7
+9
+
+Come si chiama il protocollo che permette ai browser di comunicare direttamente peer-to-peer?
+*WebRTC
+FTP
+SMTP
+POP3
