@@ -678,6 +678,7 @@ let hostRelay = null;
 let guestRelay = null;
 let wssFallbackTimer = null;
 let joinAttemptStartedMs = 0;
+let wssMsgSeq = 0;
 const myRelaySessionId = "rs_" + Math.random().toString(36).slice(2, 10);
 const wssGuestConns = new Map(); // relaySessionId -> virtualConn
 let roomCode = "";
@@ -777,11 +778,18 @@ function stopHostWatchdog() {
   }
 }
 
-function startHostWatchdog() {
+function updateHostRoleBadge() {
   const badge = document.getElementById("roleBadge");
-  if (isHost && badge) badge.textContent = "Host — relay " + (hostRelay && hostRelay.connected ? "✅ attivo" : "❌ NON connesso");
+  if (isHost && badge) {
+    badge.textContent = "Host — relay " + (hostRelay && hostRelay.connected ? "✅ attivo" : "⏳ connessione...");
+  }
+}
+
+function startHostWatchdog() {
+  updateHostRoleBadge();
   stopHostWatchdog();
   hostWatchdogInterval = setInterval(() => {
+    updateHostRoleBadge();
     checkHostPhaseDeadline();
     if (isHost && roomCode && !isIntentionalLeave) {
       if (typeof Peer !== "undefined" && typeof RTCPeerConnection !== "undefined") {
@@ -987,8 +995,7 @@ function startHostRelay() {
   const activeCode = roomCode;
   const hostTopic = RELAY_NS + activeCode + "/host";
 
-  // L'Host ascolta contemporaneamente sui primi 2 broker WSS pubblici così anche se un operatore
-  // mobile fa fallback sul secondo broker, il canale trova sempre l'Host senza split-brain.
+  // L'Host ascolta contemporaneamente su tutti i broker WSS pubblici
   const bridges = WSS_BROKERS.map((brokerUrl) => {
     let thisBridge = null;
     thisBridge = createMqttBridge(
@@ -1007,6 +1014,7 @@ function startHostRelay() {
             open: true,
             bridge: thisBridge,
             lastSeenMs: Date.now(),
+            seenMids: new Set(),
             send(payload) {
               if (!this.open) return;
               const targetBridge = (this.bridge && this.bridge.connected) ? this.bridge : bridges.find((b) => b.connected);
@@ -1026,6 +1034,16 @@ function startHostRelay() {
           vConn.lastSeenMs = Date.now();
         }
 
+        // Deduplica pacchetti arrivati in parallelo da più broker
+        if (packet.mid != null) {
+          if (vConn.seenMids.has(packet.mid)) return;
+          vConn.seenMids.add(packet.mid);
+          if (vConn.seenMids.size > 100) {
+            const oldest = vConn.seenMids.values().next().value;
+            vConn.seenMids.delete(oldest);
+          }
+        }
+
         if (msg.type === "LEAVE") {
           vConn.close();
           handleGuestDisconnect(vConn);
@@ -1036,6 +1054,7 @@ function startHostRelay() {
       },
       () => {
         if (isHost && roomCode === activeCode) {
+          updateHostRoleBadge();
           const createBtn = document.getElementById("createRoomBtn");
           if (createBtn && createBtn.disabled) {
             createBtn.disabled = false;
@@ -1045,7 +1064,6 @@ function startHostRelay() {
             window.history.replaceState({}, "", url);
             hideBanner();
             document.getElementById("connectStatus").textContent = "";
-            document.getElementById("roleBadge").textContent = "Sei l'Host — tieni aperta questa pagina quando inviti gli amici";
             startHostWatchdog();
             showLobbyScreen();
             broadcastState();
@@ -1171,7 +1189,6 @@ function bindHostPeer(isRebind = false) {
 
     hideBanner();
     document.getElementById("connectStatus").textContent = "";
-    document.getElementById("roleBadge").textContent = "Sei l'Host — tieni aperta questa pagina quando inviti gli amici";
     startHostWatchdog();
     if (!isRebind) {
       showLobbyScreen();
@@ -1231,10 +1248,7 @@ function bindHostPeer(isRebind = false) {
       }
     } else if (!isRebind) {
       console.warn("PeerJS error:", err.type);
-      // il relay WSS può funzionare lo stesso; se non parte, scatta hostOpenTimeout
-      const msg = "Errore di rete (" + err.type + "). Riprova tra qualche secondo.";
-      showBanner(msg, "error");
-      document.getElementById("connectStatus").textContent = msg;
+      // Il relay WSS continua a funzionare in autonomia; se fallisce anche lui, scatta hostOpenTimeout.
     }
   });
 }
@@ -1443,25 +1457,27 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
     const activeCode = code;
     const myTopic = RELAY_NS + activeCode + "/p/" + myRelaySessionId;
     document.getElementById("connectStatus").textContent = "Relay: connessione al broker...";
-// ... e nel callback onReady:
-    document.getElementById("connectStatus").textContent = "Relay connesso, cerco l'Host...";
-    const handlePayload = (_topic, payload) => {
-      if (isHost || isIntentionalLeave || roomCode !== activeCode || !wssConnCandidate) return;
-      handleIncomingGuestPacket(wssConnCandidate, payload);
-    };
+
+    let activeBridge = null;
 
     const onBrokerReady = () => {
       if (isHost || isIntentionalLeave || receivedFirstState || roomCode !== activeCode) return;
+      document.getElementById("connectStatus").textContent = "Relay connesso, cerco l'Host...";
       if (!wssConnCandidate) {
         wssConnCandidate = {
           open: true,
           isWss: true,
           send(payload) {
             if (!this.open || !guestRelay) return;
+            const mid = ++wssMsgSeq;
+            const broadcastToAll =
+              !activeBridge ||
+              !activeBridge.connected ||
+              (payload && payload.type === "JOIN");
             guestRelay.publish(
               RELAY_NS + activeCode + "/host",
-              { from: myRelaySessionId, msg: payload },
-              payload && payload.type === "JOIN" // il JOIN va su tutti i broker
+              { from: myRelaySessionId, mid, msg: payload },
+              broadcastToAll
             );
           },
           close() {
@@ -1477,17 +1493,31 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
       sendJoinVia(wssConnCandidate);
     };
 
-    const guestBridges = WSS_BROKERS.map((url) =>
-      createMqttBridge([myTopic], handlePayload, onBrokerReady, url)
-    );
+    const guestBridges = WSS_BROKERS.map((url) => {
+      let thisBridge = null;
+      thisBridge = createMqttBridge(
+        [myTopic],
+        (_topic, payload) => {
+          if (isHost || isIntentionalLeave || roomCode !== activeCode || !wssConnCandidate) return;
+          activeBridge = thisBridge;
+          handleIncomingGuestPacket(wssConnCandidate, payload);
+        },
+        onBrokerReady,
+        url
+      );
+      return thisBridge;
+    });
 
     guestRelay = {
       get connected() { return guestBridges.some((b) => b.connected); },
       publish(topic, obj, toAll) {
+        if (!toAll && activeBridge && activeBridge.connected) {
+          return activeBridge.publish(topic, obj);
+        }
         const live = guestBridges.filter((b) => b.connected);
         if (!live.length) return false;
-        if (toAll) { live.forEach((b) => b.publish(topic, obj)); return true; }
-        return live[0].publish(topic, obj);
+        live.forEach((b) => b.publish(topic, obj));
+        return true;
       },
       destroy() { guestBridges.forEach((b) => { try { b.destroy(); } catch (_) {} }); }
     };
