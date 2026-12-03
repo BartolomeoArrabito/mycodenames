@@ -989,7 +989,7 @@ function startHostRelay() {
 
   // L'Host ascolta contemporaneamente sui primi 2 broker WSS pubblici così anche se un operatore
   // mobile fa fallback sul secondo broker, il canale trova sempre l'Host senza split-brain.
-  const bridges = WSS_BROKERS.map((brokerUrl) => {
+  const bridges = WSS_BROKERS.slice(0, 2).map((brokerUrl) => {
     let thisBridge = null;
     thisBridge = createMqttBridge(
       [hostTopic],
