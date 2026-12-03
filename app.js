@@ -778,6 +778,8 @@ function stopHostWatchdog() {
 }
 
 function startHostWatchdog() {
+  const badge = document.getElementById("roleBadge");
+  if (isHost && badge) badge.textContent = "Host — relay " + (hostRelay && hostRelay.connected ? "✅ attivo" : "❌ NON connesso");
   stopHostWatchdog();
   hostWatchdogInterval = setInterval(() => {
     checkHostPhaseDeadline();
@@ -1446,7 +1448,9 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
     if (isHost || isIntentionalLeave || receivedFirstState || roomCode !== code || guestRelay) return;
     const activeCode = code;
     const myTopic = RELAY_NS + activeCode + "/p/" + myRelaySessionId;
-
+    document.getElementById("connectStatus").textContent = "Relay: connessione al broker...";
+// ... e nel callback onReady:
+    document.getElementById("connectStatus").textContent = "Relay connesso, cerco l'Host...";
     guestRelay = createMqttBridge(
       [myTopic],
       (_topic, payload) => {
