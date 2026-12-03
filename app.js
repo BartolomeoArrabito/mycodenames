@@ -1216,10 +1216,6 @@ function bindHostPeer(isRebind = false) {
 
   myPeer.on("error", (err) => {
     if (peer !== myPeer) return;
-    if (hostOpenTimeout) {
-      clearTimeout(hostOpenTimeout);
-      hostOpenTimeout = null;
-    }
     if (err.type === "unavailable-id") {
       if (isRebind) {
         // Il vecchio socket si sta ancora chiudendo sul server PeerJS: riprova lo stesso roomCode tra 2s
@@ -1234,10 +1230,8 @@ function bindHostPeer(isRebind = false) {
         createRoom();
       }
     } else if (!isRebind) {
-      if (createBtn) {
-        createBtn.disabled = false;
-        createBtn.textContent = "Crea Stanza";
-      }
+      console.warn("PeerJS error:", err.type);
+      // il relay WSS può funzionare lo stesso; se non parte, scatta hostOpenTimeout
       const msg = "Errore di rete (" + err.type + "). Riprova tra qualche secondo.";
       showBanner(msg, "error");
       document.getElementById("connectStatus").textContent = msg;
