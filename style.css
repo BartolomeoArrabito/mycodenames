@@ -246,6 +246,12 @@ body {
   letter-spacing: 0.04em;
 }
 
+input[type="text"],
+textarea {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 /* 16px obbligatorio per evitare auto-zoom su iOS Safari */
 input[type="text"],
 select,
@@ -318,6 +324,9 @@ option {
   cursor: pointer;
   color: var(--text);
   background: var(--surface-2);
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
   transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
 }
 
@@ -726,6 +735,9 @@ button.room-badge:active {
   font-weight: 800;
   line-height: 1.25;
   cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
   transition: transform 0.1s ease, opacity 0.15s ease, box-shadow 0.15s ease;
   word-break: break-word;
 }
@@ -953,8 +965,10 @@ button.room-badge:active {
   inset: -20px;
   background-size: cover;
   background-position: center;
+  -webkit-filter: blur(22px) brightness(0.4);
   filter: blur(22px) brightness(0.4);
-  transform: scale(1.1);
+  transform: scale(1.1) translateZ(0);
+  will-change: transform;
   z-index: 0;
 }
 

@@ -14,6 +14,13 @@ const PEER_OPTIONS = {
     ]
   }
 };
+const WSS_BROKERS = [
+  "wss://broker.emqx.io:8084/mqtt",
+  "wss://test.mosquitto.org:8081",
+  "wss://broker.hivemq.com:8884/mqtt"
+];
+const RELAY_NS = "quiz-paola-net-v8/";
+const WSS_FALLBACK_DELAY_MS = 2200;
 const JOIN_ATTEMPT_TIMEOUT_MS = 15000;
 const MAX_JOIN_RETRIES = 3;
 const MAX_UNAVAILABLE_RETRIES = 4;
@@ -142,7 +149,7 @@ const SoundFX = {
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
     }
-    if (this.ctx.state === "suspended") {
+    if (this.ctx.state === "suspended" || this.ctx.state === "interrupted") {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -154,7 +161,7 @@ const SoundFX = {
     if (!AudioCtx) return;
     try {
       if (!this.ctx) this.ctx = new AudioCtx();
-      if (this.ctx.state === "suspended") {
+      if (this.ctx.state === "suspended" || this.ctx.state === "interrupted") {
         this.ctx.resume().catch(() => {});
       }
       const buffer = this.ctx.createBuffer(1, 1, 22050);
@@ -417,10 +424,262 @@ async function loadQuestions() {
   }
 }
 
+/* ======= BRIDGE RELAY WSS (FALLBACK AUTOMATICO RETI 4G/5G E NAT SIMMETRICI) ======= */
+const utf8Encoder = new TextEncoder();
+const utf8Decoder = new TextDecoder();
+
+function mqttEncodeLength(len) {
+  const out = [];
+  let n = len;
+  do {
+    let digit = n % 128;
+    n = Math.floor(n / 128);
+    if (n > 0) digit |= 128;
+    out.push(digit);
+  } while (n > 0);
+  return out;
+}
+
+function mqttEncodeString(str) {
+  const bytes = utf8Encoder.encode(str);
+  const out = new Uint8Array(2 + bytes.length);
+  out[0] = (bytes.length >> 8) & 0xff;
+  out[1] = bytes.length & 0xff;
+  out.set(bytes, 2);
+  return out;
+}
+
+function mqttBuildConnect(clientId) {
+  const vh = new Uint8Array([0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x2d]);
+  const cid = mqttEncodeString(clientId);
+  const rem = mqttEncodeLength(vh.length + cid.length);
+  const pkt = new Uint8Array(1 + rem.length + vh.length + cid.length);
+  pkt[0] = 0x10;
+  pkt.set(rem, 1);
+  pkt.set(vh, 1 + rem.length);
+  pkt.set(cid, 1 + rem.length + vh.length);
+  return pkt;
+}
+
+function mqttBuildSubscribe(packetId, topic) {
+  const tBytes = mqttEncodeString(topic);
+  const remLen = 2 + tBytes.length + 1;
+  const rem = mqttEncodeLength(remLen);
+  const pkt = new Uint8Array(1 + rem.length + remLen);
+  let pos = 0;
+  pkt[pos++] = 0x82;
+  pkt.set(rem, pos);
+  pos += rem.length;
+  pkt[pos++] = (packetId >> 8) & 0xff;
+  pkt[pos++] = packetId & 0xff;
+  pkt.set(tBytes, pos);
+  pos += tBytes.length;
+  pkt[pos] = 0x00;
+  return pkt;
+}
+
+function mqttBuildPublish(topic, jsonStr) {
+  const tBytes = mqttEncodeString(topic);
+  const pBytes = utf8Encoder.encode(jsonStr);
+  const remLen = tBytes.length + pBytes.length;
+  const rem = mqttEncodeLength(remLen);
+  const pkt = new Uint8Array(1 + rem.length + remLen);
+  let pos = 0;
+  pkt[pos++] = 0x30;
+  pkt.set(rem, pos);
+  pos += rem.length;
+  pkt.set(tBytes, pos);
+  pos += tBytes.length;
+  pkt.set(pBytes, pos);
+  return pkt;
+}
+
+function createMqttBridge(topics, onMessage, onReady, pinnedBrokerUrl) {
+  let ws = null;
+  let destroyed = false;
+  let connected = false;
+  let brokerIdx = 0;
+  let failCountOnCurrent = 0;
+  let connectTimer = null;
+  let pingTimer = null;
+  let retryTimer = null;
+  let rxBuf = new Uint8Array(0);
+  let nextPktId = 1;
+
+  function clearBridgeTimers() {
+    if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+  }
+
+  function scheduleBrokerRetry(advanceBroker) {
+    if (destroyed) return;
+    connected = false;
+    clearBridgeTimers();
+    if (ws) {
+      try { ws.onclose = null; ws.onerror = null; ws.onmessage = null; ws.close(); } catch (_) {}
+      ws = null;
+    }
+    if (!pinnedBrokerUrl && advanceBroker) {
+      failCountOnCurrent += 1;
+      if (failCountOnCurrent >= 2) {
+        failCountOnCurrent = 0;
+        brokerIdx = (brokerIdx + 1) % WSS_BROKERS.length;
+      }
+    }
+    retryTimer = setTimeout(connectNow, 800);
+  }
+
+  function handleChunk(chunk) {
+    const merged = new Uint8Array(rxBuf.length + chunk.length);
+    merged.set(rxBuf, 0);
+    merged.set(chunk, rxBuf.length);
+    rxBuf = merged;
+
+    while (rxBuf.length >= 2) {
+      let mult = 1;
+      let remLen = 0;
+      let idx = 1;
+      let completeLen = false;
+      while (idx < rxBuf.length && idx <= 4) {
+        const b = rxBuf[idx++];
+        remLen += (b & 127) * mult;
+        mult *= 128;
+        if ((b & 128) === 0) {
+          completeLen = true;
+          break;
+        }
+      }
+      if (!completeLen) break;
+      const totalLen = idx + remLen;
+      if (rxBuf.length < totalLen) break;
+
+      const pkt = rxBuf.subarray(0, totalLen);
+      rxBuf = rxBuf.slice(totalLen);
+
+      const pktType = pkt[0] >> 4;
+      if (pktType === 2) {
+        if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+        connected = true;
+        failCountOnCurrent = 0;
+        if (pingTimer) clearInterval(pingTimer);
+        pingTimer = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            try { ws.send(new Uint8Array([0xc0, 0x00])); } catch (_) {}
+          }
+        }, 18000);
+        if (topics.length > 0) {
+          for (const t of topics) {
+            try { ws.send(mqttBuildSubscribe(nextPktId++, t)); } catch (_) {}
+          }
+        } else if (onReady) {
+          onReady();
+        }
+      } else if (pktType === 9) {
+        if (onReady) onReady();
+      } else if (pktType === 3) {
+        const qos = (pkt[0] >> 1) & 0x03;
+        let pos = idx;
+        if (pos + 2 > pkt.length) continue;
+        const tLen = (pkt[pos] << 8) | pkt[pos + 1];
+        pos += 2;
+        if (pos + tLen > pkt.length) continue;
+        const topic = utf8Decoder.decode(pkt.subarray(pos, pos + tLen));
+        pos += tLen;
+        if (qos > 0) pos += 2;
+        if (pos > pkt.length) continue;
+        const jsonStr = utf8Decoder.decode(pkt.subarray(pos));
+        try {
+          const parsed = JSON.parse(jsonStr);
+          onMessage(topic, parsed);
+        } catch (_) {}
+      }
+    }
+  }
+
+  function connectNow() {
+    if (destroyed || typeof WebSocket === "undefined") return;
+    clearBridgeTimers();
+    rxBuf = new Uint8Array(0);
+    const url = pinnedBrokerUrl || WSS_BROKERS[brokerIdx];
+    let sock;
+    try {
+      sock = new WebSocket(url, "mqtt");
+      sock.binaryType = "arraybuffer";
+    } catch (_) {
+      scheduleBrokerRetry(true);
+      return;
+    }
+    ws = sock;
+
+    connectTimer = setTimeout(() => {
+      if (ws === sock && !connected) {
+        scheduleBrokerRetry(true);
+      }
+    }, 6500);
+
+    sock.onopen = () => {
+      if (ws !== sock || destroyed) return;
+      const mqttCid = "qp_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      try { sock.send(mqttBuildConnect(mqttCid)); } catch (_) {}
+    };
+
+    sock.onmessage = (ev) => {
+      if (ws !== sock || destroyed || !ev.data) return;
+      handleChunk(new Uint8Array(ev.data));
+    };
+
+    sock.onerror = () => {};
+
+    sock.onclose = () => {
+      if (ws !== sock || destroyed) return;
+      scheduleBrokerRetry(true);
+    };
+  }
+
+  connectNow();
+
+  return {
+    get connected() {
+      return connected && Boolean(ws && ws.readyState === WebSocket.OPEN);
+    },
+    publish(topic, obj) {
+      if (!this.connected) return false;
+      try {
+        ws.send(mqttBuildPublish(topic, JSON.stringify(obj)));
+        return true;
+      } catch (_) {
+        return false;
+      }
+    },
+    destroy() {
+      destroyed = true;
+      connected = false;
+      clearBridgeTimers();
+      if (ws) {
+        try {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(new Uint8Array([0xe0, 0x00]));
+          }
+          ws.onclose = null;
+          ws.close();
+        } catch (_) {}
+        ws = null;
+      }
+    }
+  };
+}
+
 /* ======= STATO APPLICAZIONE ======= */
 let peer = null;
 let isHost = false;
 let hostConn = null;
+let hostRelay = null;
+let guestRelay = null;
+let wssFallbackTimer = null;
+let joinAttemptStartedMs = 0;
+const myRelaySessionId = "rs_" + Math.random().toString(36).slice(2, 10);
+const wssGuestConns = new Map(); // relaySessionId -> virtualConn
 let roomCode = "";
 let receivedFirstState = false;
 let joinRetryInterval = null;
@@ -523,8 +782,20 @@ function startHostWatchdog() {
   hostWatchdogInterval = setInterval(() => {
     checkHostPhaseDeadline();
     if (isHost && roomCode && !isIntentionalLeave) {
-      if (!peer || peer.destroyed || peer.disconnected) {
-        ensureHostPeerAlive();
+      if (typeof Peer !== "undefined" && typeof RTCPeerConnection !== "undefined") {
+        if (!peer || peer.destroyed || peer.disconnected) {
+          ensureHostPeerAlive();
+        }
+      }
+      if (!hostRelay) {
+        startHostRelay();
+      }
+      const now = Date.now();
+      for (const [, vConn] of wssGuestConns.entries()) {
+        if (vConn.open && now - vConn.lastSeenMs > 26000) {
+          vConn.close();
+          handleGuestDisconnect(vConn);
+        }
       }
     }
   }, 1500);
@@ -560,6 +831,10 @@ function clearGuestTimers() {
     clearTimeout(guestAutoReconnectTimer);
     guestAutoReconnectTimer = null;
   }
+  if (wssFallbackTimer) {
+    clearTimeout(wssFallbackTimer);
+    wssFallbackTimer = null;
+  }
 }
 
 async function requestWakeLock() {
@@ -589,6 +864,15 @@ function cleanupPeer() {
     try { hostConn.close(); } catch (_) {}
     hostConn = null;
   }
+  if (guestRelay) {
+    try { guestRelay.destroy(); } catch (_) {}
+    guestRelay = null;
+  }
+  if (hostRelay) {
+    try { hostRelay.destroy(); } catch (_) {}
+    hostRelay = null;
+  }
+  wssGuestConns.clear();
   for (const conn of clientConns.values()) {
     try { conn.close(); } catch (_) {}
   }
@@ -598,6 +882,7 @@ function cleanupPeer() {
     try { peer.destroy(); } catch (_) {}
     peer = null;
   }
+  joinAttemptStartedMs = 0;
   receivedFirstState = false;
   renderedQuestionKey = "";
 }
@@ -641,14 +926,20 @@ function checkMobileReconnection() {
 
   if (isHost) {
     checkHostPhaseDeadline();
-    ensureHostPeerAlive();
+    if (!hostRelay) startHostRelay();
+    if (typeof Peer !== "undefined" && typeof RTCPeerConnection !== "undefined") {
+      ensureHostPeerAlive();
+    }
     return;
   }
 
+  // Non interrompere MAI un tentativo di ingresso già in corso su rete mobile/separata!
+  const isActivelyJoining = !receivedFirstState && joinAttemptStartedMs > 0 && (Date.now() - joinAttemptStartedMs < JOIN_ATTEMPT_TIMEOUT_MS);
+  if (isActivelyJoining) return;
+
   const connClosed = !hostConn || !hostConn.open;
-  const peerBroken = !peer || peer.destroyed || peer.disconnected;
   const staleHeartbeat = receivedFirstState && lastHostActivityMs > 0 && Date.now() - lastHostActivityMs > 20000;
-  if (connClosed || peerBroken || staleHeartbeat) {
+  if (connClosed || staleHeartbeat) {
     showReconnectBar("Riconnessione alla stanza in corso...");
     joinRoom(roomCode, true);
   }
@@ -659,16 +950,22 @@ document.addEventListener("visibilitychange", () => {
   checkMobileReconnection();
 });
 
-window.addEventListener("pageshow", () => {
-  checkMobileReconnection();
-});
-
-window.addEventListener("focus", () => {
-  checkMobileReconnection();
+window.addEventListener("pageshow", (e) => {
+  if (e && e.persisted) {
+    checkMobileReconnection();
+  }
 });
 
 window.addEventListener("online", () => {
   checkMobileReconnection();
+});
+
+window.addEventListener("pagehide", () => {
+  if (!isHost && hostConn && hostConn.open) {
+    try {
+      hostConn.send({ type: "LEAVE", clientId: myClientId });
+    } catch (_) {}
+  }
 });
 
 window.addEventListener("beforeunload", (e) => {
@@ -679,13 +976,100 @@ window.addEventListener("beforeunload", (e) => {
 });
 
 /* ======= CREAZIONE STANZA (HOST) ======= */
-async function createRoom() {
-  if (typeof Peer === "undefined") {
-    showBanner("Libreria PeerJS non caricata. Controlla la connessione Internet e ricarica la pagina.", "error");
-    return;
+function startHostRelay() {
+  if (!isHost || !roomCode) return;
+  if (hostRelay) {
+    try { hostRelay.destroy(); } catch (_) {}
+    hostRelay = null;
   }
-  if (typeof RTCPeerConnection === "undefined") {
-    showBanner("Questo browser non supporta WebRTC (succede nei browser interni di WhatsApp/Instagram/Facebook). Apri il link con Chrome o Safari.", "error");
+  const activeCode = roomCode;
+  const hostTopic = RELAY_NS + activeCode + "/host";
+
+  // L'Host ascolta contemporaneamente sui primi 2 broker WSS pubblici così anche se un operatore
+  // mobile fa fallback sul secondo broker, il canale trova sempre l'Host senza split-brain.
+  const bridges = WSS_BROKERS.slice(0, 2).map((brokerUrl) => {
+    let thisBridge = null;
+    thisBridge = createMqttBridge(
+      [hostTopic],
+      (_topic, packet) => {
+        if (!isHost || roomCode !== activeCode || !packet || typeof packet !== "object") return;
+        const from = String(packet.from || "").trim();
+        const msg = packet.msg;
+        if (!from || !msg || typeof msg !== "object") return;
+
+        let vConn = wssGuestConns.get(from);
+        if (!vConn) {
+          vConn = {
+            peer: "wss_" + from,
+            isWss: true,
+            open: true,
+            bridge: thisBridge,
+            lastSeenMs: Date.now(),
+            send(payload) {
+              if (!this.open) return;
+              const targetBridge = (this.bridge && this.bridge.connected) ? this.bridge : bridges.find((b) => b.connected);
+              if (targetBridge) {
+                targetBridge.publish(RELAY_NS + activeCode + "/p/" + from, payload);
+              }
+            },
+            close() {
+              this.open = false;
+              wssGuestConns.delete(from);
+            }
+          };
+          wssGuestConns.set(from, vConn);
+        } else {
+          vConn.open = true;
+          vConn.bridge = thisBridge;
+          vConn.lastSeenMs = Date.now();
+        }
+
+        if (msg.type === "LEAVE") {
+          vConn.close();
+          handleGuestDisconnect(vConn);
+          return;
+        }
+
+        handleHostMessage(vConn, msg);
+      },
+      () => {
+        if (isHost && roomCode === activeCode) {
+          const createBtn = document.getElementById("createRoomBtn");
+          if (createBtn && createBtn.disabled) {
+            createBtn.disabled = false;
+            createBtn.textContent = "Crea Stanza";
+            const url = new URL(window.location.href);
+            url.searchParams.delete("stanza");
+            window.history.replaceState({}, "", url);
+            hideBanner();
+            document.getElementById("connectStatus").textContent = "";
+            document.getElementById("roleBadge").textContent = "Sei l'Host — tieni aperta questa pagina quando inviti gli amici";
+            startHostWatchdog();
+            showLobbyScreen();
+            broadcastState();
+          }
+        }
+      },
+      brokerUrl
+    );
+    return thisBridge;
+  });
+
+  hostRelay = {
+    get connected() {
+      return bridges.some((b) => b.connected);
+    },
+    destroy() {
+      for (const b of bridges) {
+        try { b.destroy(); } catch (_) {}
+      }
+    }
+  };
+}
+
+async function createRoom() {
+  if (typeof Peer === "undefined" && typeof WebSocket === "undefined") {
+    showBanner("Connessione di rete non disponibile. Controlla Internet e ricarica la pagina.", "error");
     return;
   }
 
@@ -741,7 +1125,10 @@ async function createRoom() {
     answerTimeMs: null
   };
 
-  bindHostPeer(false);
+  startHostRelay();
+  if (typeof Peer !== "undefined" && typeof RTCPeerConnection !== "undefined") {
+    bindHostPeer(false);
+  }
 }
 
 function bindHostPeer(isRebind = false) {
@@ -753,12 +1140,12 @@ function bindHostPeer(isRebind = false) {
   hostOpenTimeout = setTimeout(() => {
     hostOpenTimeout = null;
     if (peer !== myPeer) return;
-    if (!isRebind) {
+    if (!isRebind && (!hostRelay || !hostRelay.connected)) {
       if (createBtn) {
         createBtn.disabled = false;
         createBtn.textContent = "Crea Stanza";
       }
-      const msg = "Il server PeerJS sta impiegando troppo tempo a rispondere. Riprova tra qualche secondo.";
+      const msg = "Il server di rete sta impiegando troppo tempo a rispondere. Riprova tra qualche secondo.";
       document.getElementById("connectStatus").textContent = msg;
       showBanner(msg, "error");
       cleanupPeer();
@@ -895,12 +1282,8 @@ function startGuestHeartbeat() {
 }
 
 function joinRoom(codeRaw, isSilentReconnect = false) {
-  if (typeof Peer === "undefined") {
-    showBanner("Libreria PeerJS non caricata. Controlla la connessione Internet e ricarica la pagina.", "error");
-    return;
-  }
-  if (typeof RTCPeerConnection === "undefined") {
-    showBanner("Questo browser non supporta WebRTC (succede nei browser interni di WhatsApp/Instagram/Facebook). Apri il link con Chrome o Safari.", "error");
+  if (typeof Peer === "undefined" && typeof WebSocket === "undefined") {
+    showBanner("Connessione di rete non disponibile. Controlla Internet e ricarica la pagina.", "error");
     return;
   }
 
@@ -932,6 +1315,7 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
   isHost = false;
   roomCode = code;
   receivedFirstState = false;
+  joinAttemptStartedMs = Date.now();
   lastHostActivityMs = Date.now();
   requestWakeLock();
 
@@ -950,126 +1334,240 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
   statusEl.textContent = "Connessione alla stanza " + code + "...";
   retryBtn.classList.add("hidden");
 
-  // Non distruggiamo la connessione al timeout: su rete mobile 4G il canale può aprirsi poco dopo.
-  // Riabilitiamo però i pulsanti così l'utente può riprovare subito manualmente se vuole.
+  let wssConnCandidate = null;
+
+  function sendJoinVia(targetConn) {
+    if (!targetConn || !targetConn.open) return;
+    const saved = getSavedNickname().trim();
+    try {
+      targetConn.send({
+        type: "JOIN",
+        clientId: myClientId,
+        name: saved
+      });
+    } catch (_) {}
+  }
+
+  function handleIncomingGuestPacket(sourceConn, msg) {
+    if (!msg || typeof msg !== "object") return;
+    if (receivedFirstState && hostConn && sourceConn !== hostConn) return;
+
+    lastHostActivityMs = Date.now();
+
+    if (msg.type === "WELCOME") {
+      if (!receivedFirstState) {
+        sendJoinVia(sourceConn);
+      }
+      return;
+    }
+
+    if (msg.type === "ASSIGN_ID" && msg.clientId) {
+      myClientId = String(msg.clientId);
+      try {
+        sessionStorage.setItem("quiz_paola_client_id", myClientId);
+      } catch (_) {}
+      if (publicState) render();
+      return;
+    }
+
+    if (msg.type === "PONG") {
+      hideReconnectBar();
+      return;
+    }
+
+    if (msg.type === "STATE") {
+      if (!receivedFirstState) {
+        receivedFirstState = true;
+        joinAttemptStartedMs = 0;
+        guestReconnectAttempt = 0;
+        hostConn = sourceConn;
+
+        // Chiudi il canale alternativo rimasto in sospeso così non ci sono doppioni
+        if (sourceConn.isWss) {
+          if (peer) {
+            const stalePeer = peer;
+            peer = null;
+            try { stalePeer.destroy(); } catch (_) {}
+          }
+        } else {
+          if (wssFallbackTimer) {
+            clearTimeout(wssFallbackTimer);
+            wssFallbackTimer = null;
+          }
+          if (wssConnCandidate) {
+            try { wssConnCandidate.close(); } catch (_) {}
+            wssConnCandidate = null;
+          }
+          if (guestRelay) {
+            try { guestRelay.destroy(); } catch (_) {}
+            guestRelay = null;
+          }
+        }
+
+        if (joinRetryInterval) {
+          clearInterval(joinRetryInterval);
+          joinRetryInterval = null;
+        }
+        if (joinTimeoutTimer) {
+          clearTimeout(joinTimeoutTimer);
+          joinTimeoutTimer = null;
+        }
+        if (guestAutoReconnectTimer) {
+          clearTimeout(guestAutoReconnectTimer);
+          guestAutoReconnectTimer = null;
+        }
+        if (joinBtn) {
+          joinBtn.disabled = false;
+          joinBtn.textContent = "Entra";
+        }
+
+        const url = new URL(window.location.href);
+        url.searchParams.set("stanza", roomCode);
+        window.history.replaceState({}, "", url);
+
+        document.getElementById("roleBadge").textContent = "Connesso alla stanza";
+        startGuestHeartbeat();
+        statusEl.textContent = "";
+        retryBtn.classList.add("hidden");
+        hideBanner();
+        hideReconnectBar();
+      }
+      applyPublicState(msg.state);
+    } else if (msg.type === "YOUR_ANSWER") {
+      localAnswer = {
+        questionIndex: msg.questionIndex,
+        optionIndex: msg.optionIndex
+      };
+      render();
+    }
+  }
+
+  function startGuestRelayFallback() {
+    if (isHost || isIntentionalLeave || receivedFirstState || roomCode !== code || guestRelay) return;
+    const activeCode = code;
+    const myTopic = RELAY_NS + activeCode + "/p/" + myRelaySessionId;
+
+    guestRelay = createMqttBridge(
+      [myTopic],
+      (_topic, payload) => {
+        if (isHost || isIntentionalLeave || roomCode !== activeCode || !wssConnCandidate) return;
+        handleIncomingGuestPacket(wssConnCandidate, payload);
+      },
+      () => {
+        if (isHost || isIntentionalLeave || receivedFirstState || roomCode !== activeCode) return;
+        wssConnCandidate = {
+          open: true,
+          isWss: true,
+          send(payload) {
+            if (!this.open || !guestRelay) return;
+            guestRelay.publish(RELAY_NS + activeCode + "/host", {
+              from: myRelaySessionId,
+              msg: payload
+            });
+          },
+          close() {
+            this.open = false;
+            if (guestRelay) {
+              try { guestRelay.destroy(); } catch (_) {}
+              guestRelay = null;
+            }
+          }
+        };
+        if (!hostConn) {
+          hostConn = wssConnCandidate;
+        }
+        sendJoinVia(wssConnCandidate);
+      }
+    );
+  }
+
+  // Avvia il retry periodico di JOIN su qualunque canale sia già aperto finché non arriva il primo STATE
+  joinRetryInterval = setInterval(() => {
+    if (receivedFirstState || isIntentionalLeave || roomCode !== code) {
+      clearInterval(joinRetryInterval);
+      joinRetryInterval = null;
+      return;
+    }
+    if (hostConn && hostConn.open && hostConn !== wssConnCandidate) {
+      sendJoinVia(hostConn);
+    }
+    if (wssConnCandidate && wssConnCandidate.open) {
+      sendJoinVia(wssConnCandidate);
+    }
+  }, 1400);
+
   joinTimeoutTimer = setTimeout(() => {
     joinTimeoutTimer = null;
-    if (!receivedFirstState && peer === myPeer) {
+    if (!receivedFirstState && roomCode === code) {
+      joinAttemptStartedMs = 0;
       if (joinBtn) {
         joinBtn.disabled = false;
         joinBtn.textContent = "Entra";
       }
       retryBtn.classList.remove("hidden");
-      const slowMsg = "Connessione lenta alla stanza " + code + ". Assicurati che l'Host abbia la pagina aperta in primo piano (non su WhatsApp), oppure premi Riprova.";
+      const slowMsg = 'Stanza "' + code + '" non trovata o Host non attivo. Verifica il codice e chiedi all\'Host di tenere la pagina del quiz aperta in primo piano, poi premi Riprova.';
       statusEl.textContent = slowMsg;
       showBanner(slowMsg, "error");
-      showReconnectBar("In attesa dell'Host (" + code + ")...");
-      if (hostConn && hostConn.open) {
-        sendJoinPacket();
-      }
+      showReconnectBar('Stanza "' + code + '" non raggiungibile.');
     }
   }, JOIN_ATTEMPT_TIMEOUT_MS);
+
+  const canUseWebRTC =
+    !window.__FORCE_WSS_RELAY__ &&
+    typeof Peer !== "undefined" &&
+    typeof RTCPeerConnection !== "undefined";
+
+  if (!canUseWebRTC) {
+    startGuestRelayFallback();
+    return;
+  }
+
+  // Fallback automatico su Relay WSS se dopo 2.2s il P2P diretto è bloccato da NAT 4G/5G o Safari cellular
+  wssFallbackTimer = setTimeout(() => {
+    wssFallbackTimer = null;
+    startGuestRelayFallback();
+  }, WSS_FALLBACK_DELAY_MS);
 
   const myPeer = new Peer(undefined, PEER_OPTIONS);
   peer = myPeer;
 
   myPeer.on("open", () => {
-    if (peer !== myPeer) return;
-    const conn = myPeer.connect(PEER_PREFIX + roomCode, { reliable: true, serialization: "json" });
-    hostConn = conn;
+    if (peer !== myPeer || receivedFirstState) return;
+    const conn = myPeer.connect(PEER_PREFIX + roomCode, { reliable: true });
+    if (!hostConn) {
+      hostConn = conn;
+    }
+
+    // Monitora ICE su Safari/4G: se fallisce per NAT simmetrico, attiva subito il Relay WSS senza attendere
+    setTimeout(() => {
+      try {
+        const pc = conn.peerConnection;
+        if (pc) {
+          pc.addEventListener("iceconnectionstatechange", () => {
+            if (!receivedFirstState && (pc.iceConnectionState === "failed" || pc.iceConnectionState === "disconnected")) {
+              startGuestRelayFallback();
+            }
+          });
+        }
+      } catch (_) {}
+    }, 50);
 
     conn.on("open", () => {
-      if (hostConn !== conn) return;
-      const url = new URL(window.location.href);
-      url.searchParams.set("stanza", roomCode);
-      window.history.replaceState({}, "", url);
-
-      document.getElementById("roleBadge").textContent = "Connesso alla stanza";
+      if (peer !== myPeer || receivedFirstState) return;
       lastHostActivityMs = Date.now();
-      sendJoinPacket();
-      startGuestHeartbeat();
-
-      joinRetryInterval = setInterval(() => {
-        if (receivedFirstState || hostConn !== conn) {
-          clearInterval(joinRetryInterval);
-          joinRetryInterval = null;
-          return;
-        }
-        if (conn && conn.open) {
-          sendJoinPacket();
-        }
-      }, 1500);
+      sendJoinVia(conn);
     });
 
     conn.on("data", (msg) => {
-      if (hostConn !== conn) return;
-      if (!msg || typeof msg !== "object") return;
-      lastHostActivityMs = Date.now();
-
-      if (msg.type === "WELCOME") {
-        if (!receivedFirstState) {
-          sendJoinPacket();
-        }
-        return;
-      }
-
-      if (msg.type === "ASSIGN_ID" && msg.clientId) {
-        myClientId = String(msg.clientId);
-        try {
-          sessionStorage.setItem("quiz_paola_client_id", myClientId);
-        } catch (_) {}
-        return;
-      }
-
-      if (msg.type === "PONG") {
-        hideReconnectBar();
-        return;
-      }
-
-      if (msg.type === "STATE") {
-        if (!receivedFirstState) {
-          receivedFirstState = true;
-          guestReconnectAttempt = 0;
-          if (joinRetryInterval) {
-            clearInterval(joinRetryInterval);
-            joinRetryInterval = null;
-          }
-          if (joinTimeoutTimer) {
-            clearTimeout(joinTimeoutTimer);
-            joinTimeoutTimer = null;
-          }
-          if (guestAutoReconnectTimer) {
-            clearTimeout(guestAutoReconnectTimer);
-            guestAutoReconnectTimer = null;
-          }
-          if (joinBtn) {
-            joinBtn.disabled = false;
-            joinBtn.textContent = "Entra";
-          }
-          statusEl.textContent = "";
-          retryBtn.classList.add("hidden");
-          hideBanner();
-          hideReconnectBar();
-        }
-        applyPublicState(msg.state);
-      } else if (msg.type === "YOUR_ANSWER") {
-        localAnswer = {
-          questionIndex: msg.questionIndex,
-          optionIndex: msg.optionIndex
-        };
-        render();
-      }
+      if (receivedFirstState && hostConn !== conn) return;
+      handleIncomingGuestPacket(conn, msg);
     });
 
     conn.on("close", () => {
       if (hostConn !== conn) return;
-      if (joinRetryInterval) {
-        clearInterval(joinRetryInterval);
-        joinRetryInterval = null;
-      }
-      if (joinTimeoutTimer) {
-        clearTimeout(joinTimeoutTimer);
-        joinTimeoutTimer = null;
+      if (!receivedFirstState) {
+        startGuestRelayFallback();
+        return;
       }
       if (!isIntentionalLeave) {
         if (joinBtn) {
@@ -1082,6 +1580,10 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
     });
 
     conn.on("error", () => {
+      if (!receivedFirstState) {
+        startGuestRelayFallback();
+        return;
+      }
       if (hostConn !== conn) return;
       if (!isIntentionalLeave) {
         if (joinBtn) {
@@ -1096,44 +1598,18 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
 
   myPeer.on("disconnected", () => {
     if (peer !== myPeer) return;
-    // Il collegamento al server di segnalazione è caduto (tipico su mobile): ritenta
     if (!isHost && !myPeer.destroyed && !isIntentionalLeave) {
       try { myPeer.reconnect(); } catch (_) {}
     }
   });
 
   myPeer.on("error", (err) => {
-    if (peer !== myPeer) return;
-    clearGuestTimers();
-    if (joinBtn) {
-      joinBtn.disabled = false;
-      joinBtn.textContent = "Entra";
-    }
-    retryBtn.classList.remove("hidden");
+    if (peer !== myPeer || receivedFirstState) return;
+    // Attiva immediatamente il canale WSS Relay (es. se PeerJS è bloccato o l'Host è su rete diversa)
+    startGuestRelayFallback();
     if (err.type === "peer-unavailable") {
-      if (guestReconnectAttempt < MAX_UNAVAILABLE_RETRIES) {
-        const waitTxt = "In attesa dell'Host della stanza " + roomCode + " (chiedi all'Host di tornare sulla pagina del quiz)... (" + (guestReconnectAttempt + 1) + "/" + MAX_UNAVAILABLE_RETRIES + ")";
-        statusEl.textContent = waitTxt;
-        scheduleGuestAutoReconnect("In attesa dell'Host (" + roomCode + ")...", 2000, MAX_UNAVAILABLE_RETRIES);
-        return;
-      }
-      const msg = 'Stanza "' + roomCode + '" non trovata. Controlla il codice o chiedi all\'Host di tenere la pagina del quiz aperta in primo piano.';
-      statusEl.textContent = msg;
-      showBanner(msg, "error");
-      showReconnectBar('Stanza "' + roomCode + '" non trovata.');
-      return;
+      statusEl.textContent = "Ricerca stanza " + roomCode + " su reti separate...";
     }
-
-    const retriable = ["network", "server-error", "socket-error", "socket-closed", "webrtc"].includes(err.type);
-    if (retriable && guestReconnectAttempt < MAX_JOIN_RETRIES) {
-      statusEl.textContent = "Problema di rete, nuovo tentativo (" + (guestReconnectAttempt + 1) + "/" + MAX_JOIN_RETRIES + ")...";
-      scheduleGuestAutoReconnect("Nuovo tentativo di connessione alla stanza " + roomCode + "...");
-      return;
-    }
-    const msg = "Errore di connessione (" + err.type + "). Riprova.";
-    statusEl.textContent = msg;
-    showBanner(msg, "error");
-    showReconnectBar("Errore di rete (" + err.type + ").");
   });
 }
 
@@ -1280,6 +1756,11 @@ function handleGuestDisconnect(conn) {
 function handleHostMessage(conn, msg) {
   if (!isHost || !msg || typeof msg !== "object") return;
 
+  if (conn && msg.type === "LEAVE") {
+    handleGuestDisconnect(conn);
+    return;
+  }
+
   if (conn && msg.type === "PING") {
     if (conn.open) {
       try { conn.send({ type: "PONG" }); } catch (_) {}
@@ -1298,9 +1779,9 @@ function handleHostMessage(conn, msg) {
     const isCollisionWithOpenGuest = inLobbyPhase && existingConn && existingConn !== conn && existingConn.open;
     if (cid === myClientId || isCollisionWithOpenGuest) {
       cid = "p_dup_" + Math.random().toString(36).slice(2, 10);
-      if (conn.open) {
-        try { conn.send({ type: "ASSIGN_ID", clientId: cid }); } catch (_) {}
-      }
+    }
+    if (String(msg.clientId || "") !== cid && conn.open) {
+      try { conn.send({ type: "ASSIGN_ID", clientId: cid }); } catch (_) {}
     }
     const prevConn = clientConns.get(cid);
     if (prevConn && prevConn !== conn) {
@@ -1384,6 +1865,10 @@ function handleHostMessage(conn, msg) {
       if (!p || p.isPresenter) break;
       if (hostState.phase !== "LOBBY" && hostState.phase !== "COUNTDOWN") break;
 
+      if (!p.ready && msg.name) {
+        const clean = String(msg.name || "").trim().slice(0, 20);
+        if (clean) p.name = clean;
+      }
       p.ready = !p.ready;
       if (!p.ready && hostState.phase === "COUNTDOWN") {
         cancelLobbyCountdown();
@@ -2439,6 +2924,9 @@ function bindEvents() {
       return;
     }
     isIntentionalLeave = true;
+    if (!isHost && hostConn && hostConn.open) {
+      try { hostConn.send({ type: "LEAVE", clientId: myClientId }); } catch (_) {}
+    }
     cleanupPeer();
     releaseWakeLock();
     try { sessionStorage.removeItem("quiz_paola_hosting_room"); } catch (_) {}
@@ -2495,8 +2983,7 @@ function bindEvents() {
     }
     saveNickname(val);
     hideBanner();
-    sendToHost({ type: "UPDATE_NAME", name: val });
-    sendToHost({ type: "TOGGLE_READY" });
+    sendToHost({ type: "TOGGLE_READY", name: val });
   });
 
   document.getElementById("forceStartBtn").addEventListener("click", () => {
