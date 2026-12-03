@@ -989,7 +989,7 @@ function startHostRelay() {
 
   // L'Host ascolta contemporaneamente sui primi 2 broker WSS pubblici così anche se un operatore
   // mobile fa fallback sul secondo broker, il canale trova sempre l'Host senza split-brain.
-  const bridges = WSS_BROKERS.slice(0, 2).map((brokerUrl) => {
+  const bridges = WSS_BROKERS.map((brokerUrl) => {
     let thisBridge = null;
     thisBridge = createMqttBridge(
       [hostTopic],
@@ -1445,23 +1445,24 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
     document.getElementById("connectStatus").textContent = "Relay: connessione al broker...";
 // ... e nel callback onReady:
     document.getElementById("connectStatus").textContent = "Relay connesso, cerco l'Host...";
-    guestRelay = createMqttBridge(
-      [myTopic],
-      (_topic, payload) => {
-        if (isHost || isIntentionalLeave || roomCode !== activeCode || !wssConnCandidate) return;
-        handleIncomingGuestPacket(wssConnCandidate, payload);
-      },
-      () => {
-        if (isHost || isIntentionalLeave || receivedFirstState || roomCode !== activeCode) return;
+    const handlePayload = (_topic, payload) => {
+      if (isHost || isIntentionalLeave || roomCode !== activeCode || !wssConnCandidate) return;
+      handleIncomingGuestPacket(wssConnCandidate, payload);
+    };
+
+    const onBrokerReady = () => {
+      if (isHost || isIntentionalLeave || receivedFirstState || roomCode !== activeCode) return;
+      if (!wssConnCandidate) {
         wssConnCandidate = {
           open: true,
           isWss: true,
           send(payload) {
             if (!this.open || !guestRelay) return;
-            guestRelay.publish(RELAY_NS + activeCode + "/host", {
-              from: myRelaySessionId,
-              msg: payload
-            });
+            guestRelay.publish(
+              RELAY_NS + activeCode + "/host",
+              { from: myRelaySessionId, msg: payload },
+              payload && payload.type === "JOIN" // il JOIN va su tutti i broker
+            );
           },
           close() {
             this.open = false;
@@ -1471,12 +1472,25 @@ function joinRoom(codeRaw, isSilentReconnect = false) {
             }
           }
         };
-        if (!hostConn) {
-          hostConn = wssConnCandidate;
-        }
-        sendJoinVia(wssConnCandidate);
+        if (!hostConn) hostConn = wssConnCandidate;
       }
+      sendJoinVia(wssConnCandidate);
+    };
+
+    const guestBridges = WSS_BROKERS.map((url) =>
+      createMqttBridge([myTopic], handlePayload, onBrokerReady, url)
     );
+
+    guestRelay = {
+      get connected() { return guestBridges.some((b) => b.connected); },
+      publish(topic, obj, toAll) {
+        const live = guestBridges.filter((b) => b.connected);
+        if (!live.length) return false;
+        if (toAll) { live.forEach((b) => b.publish(topic, obj)); return true; }
+        return live[0].publish(topic, obj);
+      },
+      destroy() { guestBridges.forEach((b) => { try { b.destroy(); } catch (_) {} }); }
+    };
   }
 
   // Avvia il retry periodico di JOIN su qualunque canale sia già aperto finché non arriva il primo STATE
