@@ -1,0 +1,4081 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>Nome in Codice — Edizione Laurea</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-light: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.18);
+      --blue: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.18);
+      --green: #16a34a;
+      --neutral: #64748b;
+      --neutral-text: #f1f5f9;
+      --assassin: #090d16;
+      --card-hidden: #f5efe6;
+      --card-hidden-text: #1e293b;
+      --accent: #f59e0b;
+      --border: rgba(255, 255, 255, 0.09);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
+    /* Mai mettere overflow su html/body: su iOS/Android blocca lo scorrimento touch */
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(220, 38, 38, 0.12), transparent 42%),
+        radial-gradient(circle at 88% 92%, rgba(37, 99, 235, 0.14), transparent 42%);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-right: max(12px, env(safe-area-inset-right));
+      padding-bottom: max(22px, env(safe-area-inset-bottom));
+      padding-left: max(12px, env(safe-area-inset-left));
+      touch-action: manipulation;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1060px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-x: clip;
+    }
+
+    .hidden { display: none !important; }
+
+    .top-utility {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 0.82rem;
+      letter-spacing: 0.06em;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.13);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    .icon-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      min-height: 38px;
+      cursor: pointer;
+    }
+
+    .panel {
+      background: var(--surface);
+      padding: 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+    }
+
+    h1, h2, h3 { font-weight: 800; }
+
+    button {
+      background: var(--surface-light);
+      color: var(--text);
+      border: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      min-height: 40px;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+      transition: transform 0.1s, opacity 0.15s, background 0.15s;
+    }
+
+    @media (hover: hover) {
+      button:hover:not(:disabled) { opacity: 0.92; }
+    }
+
+    button:active:not(:disabled) { transform: scale(0.97); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    button.primary { background: var(--accent); color: #111827; }
+    button.success { background: var(--green); color: #fff; }
+    button.danger { background: var(--red); color: #fff; }
+    button.ghost { background: rgba(15, 23, 42, 0.65); border: 1px solid var(--surface-light); }
+
+    /* font-size >= 16px evita lo zoom automatico di iOS Safari */
+    input[type="text"], select {
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--bg);
+      border: 2px solid var(--surface-light);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.15s;
+      width: 100%;
+    }
+
+    select {
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+      padding-right: 30px;
+    }
+
+    option {
+      background: #1e293b;
+      color: #f8fafc;
+    }
+
+    input[type="text"]:focus, select:focus { border-color: var(--accent); }
+    input[type="text"]:disabled, select:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .field-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 5px;
+      display: block;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg);
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-light);
+      cursor: pointer;
+      font-size: 0.88rem;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .check-row input { width: 19px; height: 19px; accent-color: var(--accent); flex-shrink: 0; }
+
+    .banner {
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+    }
+    .banner.show { display: flex; }
+    .banner.info { background: rgba(245, 158, 11, 0.15); border: 1px solid var(--accent); color: #fde68a; }
+    .banner.error { background: rgba(220, 38, 38, 0.22); border: 1px solid var(--red); color: #fecaca; }
+    .banner.success { background: rgba(22, 163, 74, 0.2); border: 1px solid #22c55e; color: #bbf7d0; }
+    .banner.win-red { background: var(--red); color: #fff; font-size: 1.02rem; }
+    .banner.win-blue { background: var(--blue); color: #fff; font-size: 1.02rem; }
+
+    .reconnect-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(220, 38, 38, 0.22);
+      border: 1.5px solid rgba(245, 158, 11, 0.7);
+      color: #fef3c7;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    /* ===== 1. SCHERMATA INIZIALE ===== */
+    .start-card {
+      max-width: 700px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .start-header {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .start-header h1 { font-size: clamp(1.45rem, 4.5vw, 2rem); }
+    .start-header p { color: var(--muted); font-size: 0.9rem; }
+
+    .join-box {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1.5px solid rgba(245, 158, 11, 0.35);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .join-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .join-row input {
+      flex: 1;
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+    .join-row button { flex-shrink: 0; min-width: 96px; }
+
+    .settings-box {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--surface-light);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 560px) {
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .divider::before, .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--surface-light);
+    }
+
+    /* ===== 2. LOBBY ===== */
+    .lobby-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .room-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-light);
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      cursor: pointer;
+    }
+
+    .settings-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.6);
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--surface-light);
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .settings-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .settings-chip {
+      background: var(--surface);
+      color: var(--text);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.78rem;
+      border: 1px solid var(--border);
+    }
+
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 760px) {
+      .lobby-grid { grid-template-columns: 1fr; }
+    }
+
+    .profile-box { display: flex; flex-direction: column; gap: 14px; }
+
+    .team-picker {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .team-choice {
+      padding: 12px;
+      border-radius: 10px;
+      border: 2px solid var(--surface-light);
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .team-choice.selected-red { background: var(--red-soft); border-color: var(--red); color: #fca5a5; }
+    .team-choice.selected-blue { background: var(--blue-soft); border-color: var(--blue); color: #93c5fd; }
+
+    .ready-btn { padding: 13px; font-size: 1rem; border-radius: 10px; width: 100%; }
+    .ready-btn.is-ready { background: #14532d; border: 2px solid #22c55e; color: #bbf7d0; }
+
+    .teams-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 500px) { .teams-preview { grid-template-columns: 1fr; } }
+
+    .team-col {
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 12px;
+      border-top: 4px solid var(--surface-light);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 110px;
+    }
+    .team-col.red { border-top-color: var(--red); }
+    .team-col.blue { border-top-color: var(--blue); }
+
+    .team-col-title {
+      font-size: 0.86rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+    }
+    .team-col.red .team-col-title { color: #fca5a5; }
+    .team-col.blue .team-col-title { color: #93c5fd; }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: var(--surface);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+    .player-row.offline { opacity: 0.6; }
+
+    .player-status {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .player-status.ready { background: rgba(22, 163, 74, 0.25); color: #86efac; }
+    .player-status.waiting { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+    .player-status.offline { background: rgba(220, 38, 38, 0.22); color: #fca5a5; }
+
+    .lobby-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .countdown-banner {
+      background: rgba(22, 163, 74, 0.2);
+      border: 2px solid #22c55e;
+      color: #bbf7d0;
+      padding: 12px 16px;
+      border-radius: 12px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+    }
+
+    /* ===== 3. SCHERMATA PARTITA ===== */
+    header.game-header {
+      background: var(--surface);
+      padding: 12px 14px;
+      border-radius: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .brand { font-weight: 800; font-size: 1.02rem; }
+    .controls-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .my-role-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.84rem;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .my-role-pill.red { background: var(--red-soft); border-color: var(--red); color: #fca5a5; }
+    .my-role-pill.blue { background: var(--blue-soft); border-color: var(--blue); color: #93c5fd; }
+
+    .status-bar {
+      background: var(--surface);
+      padding: 10px 14px;
+      border-radius: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .scoreboard { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .score-pill {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.88rem;
+    }
+    .score-pill.red { background: var(--red-soft); border: 2px solid var(--red); color: #fca5a5; }
+    .score-pill.blue { background: var(--blue-soft); border: 2px solid var(--blue); color: #93c5fd; }
+
+    .turn-indicator {
+      font-weight: 700;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .turn-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .turn-dot.red { background: var(--red); box-shadow: 0 0 10px var(--red); }
+    .turn-dot.blue { background: var(--blue); box-shadow: 0 0 10px var(--blue); }
+
+    /* Barra Indizio */
+    .clue-panel {
+      background: var(--surface);
+      padding: 14px;
+      border-radius: 12px;
+      border: 2px solid var(--surface-light);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .clue-panel.turn-red { border-color: var(--red); }
+    .clue-panel.turn-blue { border-color: var(--blue); }
+
+    .clue-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .clue-form input[type="text"] {
+      flex: 1;
+      min-width: 160px;
+      text-transform: uppercase;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+    }
+    .clue-form select {
+      width: 190px;
+      font-weight: 800;
+    }
+
+    .clue-error {
+      color: #fecaca;
+      background: rgba(220, 38, 38, 0.22);
+      border: 1px solid rgba(220, 38, 38, 0.6);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .clue-active-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .clue-display {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .clue-word-badge {
+      background: var(--bg);
+      border: 2px solid var(--accent);
+      color: #fde68a;
+      padding: 5px 12px;
+      border-radius: 10px;
+      font-size: 1.08rem;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+
+    .clue-num-badge {
+      background: var(--accent);
+      color: #111827;
+      padding: 5px 12px;
+      border-radius: 10px;
+      font-size: 1.08rem;
+      font-weight: 900;
+    }
+
+    .guesses-left-pill {
+      background: rgba(255,255,255,0.08);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.83rem;
+    }
+
+    .clue-wait-msg {
+      font-weight: 700;
+      font-size: 0.94rem;
+      line-height: 1.35;
+    }
+
+    .event-pill {
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 7px 11px;
+      border-radius: 9px;
+      background: rgba(15, 23, 42, 0.7);
+      border-left: 4px solid var(--accent);
+      color: #e2e8f0;
+    }
+    .event-pill.wrong { border-left-color: var(--red); color: #fecaca; }
+    .event-pill.right { border-left-color: #22c55e; color: #bbf7d0; }
+
+    /* Barra conferma carta per mobile */
+    .confirm-bar {
+      background: rgba(245, 158, 11, 0.16);
+      border: 2px solid var(--accent);
+      padding: 10px 14px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-weight: 800;
+      color: #fef3c7;
+    }
+
+    /* Timer */
+    .timer-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg);
+      padding: 5px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-light);
+      flex-wrap: wrap;
+    }
+    .timer-box select {
+      width: auto;
+      padding: 5px 26px 5px 8px;
+      font-size: 0.9rem;
+      border-width: 1px;
+    }
+    .timer-display {
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+      font-size: 1rem;
+      min-width: 52px;
+      text-align: center;
+    }
+    .timer-display.warning { color: #f87171; animation: pulse 0.8s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+    /* Griglia */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+
+    .card {
+      aspect-ratio: 16 / 10;
+      min-height: 76px;
+      border-radius: 10px;
+      background: var(--card-hidden);
+      color: var(--card-hidden-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6px;
+      font-weight: 800;
+      font-size: clamp(0.68rem, 1.7vw, 1.06rem);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+      position: relative;
+      border: 3px solid transparent;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.25);
+      transition: transform 0.12s, background 0.2s, opacity 0.2s, border-color 0.15s;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      line-height: 1.12;
+    }
+
+    @media (hover: hover) {
+      .board:not(.locked) .card:not(.revealed):hover {
+        transform: translateY(-2px);
+        border-color: var(--accent);
+      }
+    }
+    .board:not(.locked) .card:not(.revealed):active { transform: translateY(1px); }
+    .board.locked .card { cursor: default; }
+
+    .card.selected-pending {
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45), 0 4px 0 rgba(0,0,0,0.25);
+      transform: translateY(-2px);
+    }
+
+    .card.revealed.red { background: var(--red); color: #fff; border-color: #fca5a5; }
+    .card.revealed.blue { background: var(--blue); color: #fff; border-color: #93c5fd; }
+    .card.revealed.neutral { background: var(--neutral); color: var(--neutral-text); border-color: #94a3b8; }
+    .card.revealed.assassin { background: var(--assassin); color: #fff; border-color: #ef4444; }
+    .card.revealed.assassin::after,
+    .board.spymaster .card.assassin::after {
+      content: "💀";
+      position: absolute;
+      top: 3px;
+      right: 4px;
+      font-size: 0.78rem;
+    }
+
+    .board.spymaster .card.red { background: var(--red); color: #fff; }
+    .board.spymaster .card.blue { background: var(--blue); color: #fff; }
+    .board.spymaster .card.neutral { background: var(--neutral); color: var(--neutral-text); }
+    .board.spymaster .card.assassin { background: var(--assassin); color: #fff; border-color: #ef4444; }
+    .board.spymaster .card.revealed { opacity: 0.36; text-decoration: line-through; }
+
+    /* Cronologia Indizi */
+    .clue-history-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+    .clue-history-panel summary {
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 0.88rem;
+      color: var(--muted);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .clue-history-panel summary::-webkit-details-marker { display: none; }
+    .clue-history-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 10px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .history-chip {
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .history-chip.red { background: var(--red-soft); border-color: var(--red); color: #fecaca; }
+    .history-chip.blue { background: var(--blue-soft); border-color: var(--blue); color: #bfdbfe; }
+
+    .muted-note { color: var(--muted); font-size: 0.84rem; }
+
+    /* Modali */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.74);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 100;
+    }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--surface-light);
+      border-radius: 16px;
+      padding: 16px;
+      max-width: 560px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+
+    /* Popup Foto Divertenti */
+    .photo-card {
+      background: var(--surface);
+      border: 2px solid rgba(245, 158, 11, 0.5);
+      border-radius: 18px;
+      padding: 14px;
+      max-width: 480px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      animation: popIn 0.24s ease-out;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .photo-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .photo-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+    }
+    .photo-frame {
+      position: relative;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #090d16;
+      min-height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .photo-blur-bg {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      filter: blur(18px) brightness(0.45);
+      transform: scale(1.1);
+    }
+    .photo-main {
+      position: relative;
+      z-index: 1;
+      max-width: 100%;
+      max-height: 52dvh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+    }
+    .photo-caption {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .photo-caption strong { font-size: 1rem; }
+    .photo-caption span { font-size: 0.85rem; color: var(--muted); }
+    .photo-progress-wrap {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .photo-progress-bar {
+      height: 100%;
+      background: var(--accent);
+      width: 100%;
+      transform-origin: left center;
+    }
+
+    @media (max-width: 640px) {
+      .panel { padding: 13px; }
+      .board { gap: 5px; }
+      .card {
+        aspect-ratio: auto;
+        min-height: 58px;
+        padding: 4px 3px;
+        font-size: 0.65rem;
+        border-radius: 8px;
+        border-width: 2px;
+      }
+      .board[data-cols="6"] .card {
+        min-height: 54px;
+        padding: 3px 2px;
+        font-size: clamp(0.55rem, 2.35vw, 0.7rem);
+      }
+      .clue-form select { width: 100%; }
+      .clue-form button { width: 100%; }
+      .join-row { flex-direction: column; }
+      .join-row button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-utility">
+      <span class="brand-pill">🎓 NOME IN CODICE</span>
+      <button type="button" id="muteBtn" class="icon-btn">🔊 Audio ON</button>
+    </div>
+
+    <div id="reconnectBar" class="reconnect-bar hidden">
+      <span id="reconnectText">Connessione persa con l'Host.</span>
+      <button type="button" id="reconnectBtn" class="primary" style="padding: 7px 12px; min-height: 36px;">🔄 Riconnetti</button>
+    </div>
+
+    <div id="globalBanner" class="banner"></div>
+
+    <!-- ===== 1. SCHERMATA INIZIALE ===== -->
+    <section id="startScreen" class="panel start-card">
+      <div class="start-header">
+        <h1>🎓 Nome in Codice</h1>
+        <p>Gioca tra amici anche su reti diverse (4G/5G, Wi-Fi e iPhone Safari), senza account né database.</p>
+      </div>
+
+      <!-- Entra subito visibile in alto su smartphone -->
+      <div class="join-box">
+        <label class="field-label" for="joinCodeInput" style="color: #fde68a; margin-bottom: 0;">Entra in una stanza già aperta</label>
+        <div class="join-row">
+          <input
+            type="text"
+            id="joinCodeInput"
+            maxlength="120"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            enterkeyhint="go"
+            placeholder="CODICE O LINK"
+          />
+          <button type="button" id="joinRoomBtn" class="primary">Entra</button>
+        </div>
+        <button type="button" id="retryJoinBtn" class="ghost hidden">Riprova connessione</button>
+        <p id="connectStatus" class="muted-note" style="text-align: center;"></p>
+      </div>
+
+      <div class="divider">OPPURE CREA UNA NUOVA STANZA</div>
+
+      <div class="settings-box">
+        <h3 style="font-size: 0.98rem;">⚙️ Impostazioni della partita</h3>
+
+        <div>
+          <label class="field-label" for="cfgTitle">Titolo della festa / partita</label>
+          <input type="text" id="cfgTitle" maxlength="32" value="Nome in Codice — Laurea" />
+        </div>
+
+        <div class="settings-grid">
+          <div>
+            <label class="field-label" for="cfgGrid">Dimensione Griglia</label>
+            <select id="cfgGrid">
+              <option value="4x4">4×4 — Veloce (16 parole)</option>
+              <option value="5x5" selected>5×5 — Classica (25 parole)</option>
+              <option value="6x5">6×5 — Estesa (30 parole)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="field-label" for="cfgAssassins">Numero di Assassini 💀</label>
+            <select id="cfgAssassins">
+              <option value="0">0 (Nessun assassino)</option>
+              <option value="1" selected>1 (Classico)</option>
+              <option value="2">2 (Difficile)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="field-label" for="cfgStartTeam">Squadra che inizia</label>
+            <select id="cfgStartTeam">
+              <option value="random" selected>Casuale</option>
+              <option value="red">Sempre Rossa</option>
+              <option value="blue">Sempre Blu</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="field-label" for="cfgTimer">Timer per turno</label>
+            <select id="cfgTimer">
+              <option value="0">Disattivato</option>
+              <option value="60">1:00</option>
+              <option value="90" selected>1:30</option>
+              <option value="120">2:00</option>
+              <option value="180">3:00</option>
+              <option value="300">5:00</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="field-label" for="cfgMinPlayers">Minimo giocatori per partire</label>
+            <select id="cfgMinPlayers">
+              <option value="2" selected>2 giocatori (1 vs 1)</option>
+              <option value="4">4 giocatori (2 vs 2 — consigliato)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="field-label" for="cfgCountdown">Conto alla rovescia avvio</label>
+            <select id="cfgCountdown">
+              <option value="3" selected>3 secondi</option>
+              <option value="5">5 secondi</option>
+              <option value="0">Immediato</option>
+            </select>
+          </div>
+
+          <div style="grid-column: 1 / -1;">
+            <label class="field-label" for="cfgPhotoMode">Foto divertenti tra gli amici 📸</label>
+            <select id="cfgPhotoMode">
+              <option value="events" selected>Eventi speciali (Assassino, Vittoria ed Errori)</option>
+              <option value="win">Solo a fine partita</option>
+              <option value="off">Disattivate</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="cfgBonusGuess" checked />
+          <span><strong>Regola ufficiale +1</strong> (1 tentativo bonus a turno per recuperare indizi precedenti)</span>
+        </label>
+
+        <label class="check-row">
+          <input type="checkbox" id="cfgConfirmTap" checked />
+          <span><strong>Conferma tocco carta</strong> (doppio tocco o barra conferma: evita errori col pollice su smartphone)</span>
+        </label>
+
+        <label class="check-row">
+          <input type="checkbox" id="cfgNoRepeats" checked />
+          <span><strong>Non ripetere parole già uscite</strong> nelle partite successive della stessa stanza</span>
+        </label>
+
+        <label class="check-row">
+          <input type="checkbox" id="cfgAutoTimer" />
+          <span><strong>Avvia il timer automaticamente</strong> quando inizia la fase di risposta</span>
+        </label>
+      </div>
+
+      <button type="button" id="createRoomBtn" class="primary" style="padding: 13px; font-size: 1rem;">
+        Crea Stanza con queste Impostazioni
+      </button>
+    </section>
+
+    <!-- ===== 2. LOBBY / PAGINA DI BENVENUTO ===== -->
+    <section id="lobbyScreen" class="hidden" style="display: flex; flex-direction: column; gap: 14px;">
+      <div class="panel lobby-header">
+        <div>
+          <h2 id="lobbyTitle" style="font-size: 1.15rem;">🎓 Benvenuti!</h2>
+          <p class="muted-note" id="roleBadge">Connesso</p>
+        </div>
+        <div class="controls-row">
+          <button type="button" id="lobbyRoomCodeBtn" class="room-badge" title="Tocca per copiare il codice">STANZA: <span id="lobbyRoomCode">-----</span></button>
+          <button type="button" id="copyInviteBtn" class="primary">Condividi Link</button>
+          <button type="button" id="leaveRoomBtn" class="ghost">Esci</button>
+        </div>
+      </div>
+
+      <div class="settings-summary">
+        <div class="settings-chips" id="lobbySettingsChips"></div>
+        <button type="button" id="editSettingsBtn" class="hidden" style="padding: 6px 10px; font-size: 0.8rem;">⚙️ Modifica Impostazioni</button>
+      </div>
+
+      <div id="countdownBanner" class="countdown-banner hidden"></div>
+
+      <div class="lobby-grid">
+        <div class="panel profile-box">
+          <h3>Il tuo profilo</h3>
+
+          <div>
+            <label class="field-label" for="nicknameInput">Nickname</label>
+            <input type="text" id="nicknameInput" maxlength="18" autocomplete="off" placeholder="Scrivi il tuo nome..." />
+          </div>
+
+          <div>
+            <span class="field-label">Scegli la tua squadra</span>
+            <div class="team-picker">
+              <button type="button" id="pickRedBtn" class="team-choice">🔴 Squadra Rossa</button>
+              <button type="button" id="pickBlueBtn" class="team-choice">🔵 Squadra Blu</button>
+            </div>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" id="spyCheckbox" style="accent-color: #7c3aed;" />
+            <span>Mi propongo come <strong>Capo Squadra 👑</strong> (1 per squadra; se manca, scelto a caso all'avvio)</span>
+          </label>
+
+          <button type="button" id="readyBtn" class="success ready-btn">Sono pronto</button>
+          <p class="muted-note" style="text-align: center;">
+            Ripremi il tasto in qualsiasi momento per annullare "pronto" e modificare nome o squadra.
+          </p>
+        </div>
+
+        <div class="panel" style="display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <h3>Partecipanti (<span id="playerCount">0</span>)</h3>
+            <button type="button" id="shuffleTeamsBtn">🎲 Rimescola Squadre</button>
+          </div>
+
+          <div class="teams-preview">
+            <div class="team-col red">
+              <div class="team-col-title">
+                <span>Squadra Rossa</span>
+                <span id="redCount">0</span>
+              </div>
+              <div id="redPlayersList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+            </div>
+
+            <div class="team-col blue">
+              <div class="team-col-title">
+                <span>Squadra Blu</span>
+                <span id="blueCount">0</span>
+              </div>
+              <div id="bluePlayersList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+            </div>
+          </div>
+
+          <div class="lobby-footer">
+            <strong id="readyCounterText">Pronti: 0 / 0</strong>
+            <span class="muted-note" id="startHint"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 3. SCHERMATA PARTITA ===== -->
+    <section id="gameScreen" class="hidden" style="display: flex; flex-direction: column; gap: 12px;">
+      <header class="game-header">
+        <div class="brand">🎓 <span id="gameTitleText">NOME IN CODICE</span> <span class="muted-note" id="gameRoomTag"></span></div>
+        <div class="controls-row">
+          <span id="myRolePill" class="my-role-pill"></span>
+          <button type="button" id="reassignSpyBtn" class="ghost hidden">👑 Sostituisci Capo offline</button>
+          <button type="button" id="backToLobbyBtn" class="primary hidden">Torna alla Lobby</button>
+          <button type="button" id="leaveGameBtn" class="ghost">Esci</button>
+        </div>
+      </header>
+
+      <div id="winBanner" class="banner"></div>
+
+      <div class="status-bar">
+        <div class="scoreboard">
+          <div class="score-pill red">ROSSI: <span id="redLeft">0</span></div>
+          <div class="score-pill blue">BLU: <span id="blueLeft">0</span></div>
+          <div class="turn-indicator">
+            <span id="turnDot" class="turn-dot red"></span>
+            <span id="turnText">Turno Rossi</span>
+          </div>
+        </div>
+
+        <div id="timerBox" class="timer-box">
+          <select id="timerSelect" aria-label="Durata timer">
+            <option value="60">1:00</option>
+            <option value="90">1:30</option>
+            <option value="120">2:00</option>
+            <option value="180">3:00</option>
+            <option value="300">5:00</option>
+          </select>
+          <span id="timerDisplay" class="timer-display">01:30</span>
+          <button type="button" id="timerToggleBtn">Avvia</button>
+          <button type="button" id="timerResetBtn">Reset</button>
+        </div>
+      </div>
+
+      <div id="cluePanel" class="clue-panel">
+        <div id="clueEventBanner" class="event-pill hidden"></div>
+
+        <div id="clueInputArea" class="hidden">
+          <div class="field-label" style="color: #fde68a; margin-bottom: 8px;">
+            👑 È il tuo turno! Dai 1 sola parola indizio (non visibile sul tabellone) e il numero (o 0 / ∞):
+          </div>
+          <div class="clue-form">
+            <input
+              type="text"
+              id="clueWordInput"
+              maxlength="24"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="done"
+              placeholder="Scrivi 1 parola indizio..."
+            />
+            <select id="clueNumberSelect" aria-label="Numero parole">
+              <option value="1" selected>1 parola</option>
+              <option value="2">2 parole</option>
+              <option value="3">3 parole</option>
+              <option value="4">4 parole</option>
+              <option value="5">5 parole</option>
+              <option value="6">6 parole</option>
+              <option value="7">7 parole</option>
+              <option value="8">8 parole</option>
+              <option value="9">9 parole</option>
+              <option value="0">0 — Nessuna (∞)</option>
+              <option value="INF">∞ — Illimitato</option>
+            </select>
+            <button type="button" id="submitClueBtn" class="primary">Conferma Indizio</button>
+          </div>
+          <div id="clueErrorMsg" class="clue-error hidden" style="margin-top: 8px;"></div>
+        </div>
+
+        <div id="clueWaitArea" class="clue-wait-msg hidden"></div>
+
+        <div id="clueActiveArea" class="clue-active-box hidden">
+          <div class="clue-display">
+            <span id="clueTeamLabel" style="font-weight: 800;">INDIZIO:</span>
+            <span id="clueWordDisplay" class="clue-word-badge">---</span>
+            <span id="clueNumberDisplay" class="clue-num-badge">0</span>
+            <span id="guessesLeftBadge" class="guesses-left-pill">Tentativi: 0</span>
+          </div>
+          <div class="controls-row">
+            <span id="turnActionHint" class="muted-note"></span>
+            <button type="button" id="passTurnBtn" class="primary hidden">Termina Turno</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="cardConfirmBar" class="confirm-bar hidden">
+        <span id="confirmCardText">Confermi?</span>
+        <div class="controls-row">
+          <button type="button" id="confirmCardBtn" class="success">✓ Conferma</button>
+          <button type="button" id="cancelCardBtn" class="ghost">✕ Annulla</button>
+        </div>
+      </div>
+
+      <main id="board" class="board"></main>
+
+      <details id="clueHistoryPanel" class="clue-history-panel hidden">
+        <summary>
+          <span>📜 Cronologia Indizi (<span id="clueHistoryCount">0</span>)</span>
+          <span class="muted-note">Tocca per aprire/chiudere</span>
+        </summary>
+        <div id="clueHistoryList" class="clue-history-list"></div>
+      </details>
+    </section>
+  </div>
+
+  <!-- Modal modifica impostazioni dalla Lobby (solo Host) -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>⚙️ Modifica Impostazioni Partita</h3>
+      <div>
+        <label class="field-label" for="mTitle">Titolo della festa / partita</label>
+        <input type="text" id="mTitle" maxlength="32" />
+      </div>
+      <div class="settings-grid">
+        <div>
+          <label class="field-label" for="mGrid">Dimensione Griglia</label>
+          <select id="mGrid">
+            <option value="4x4">4×4 — Veloce (16 parole)</option>
+            <option value="5x5">5×5 — Classica (25 parole)</option>
+            <option value="6x5">6×5 — Estesa (30 parole)</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="mAssassins">Numero di Assassini 💀</label>
+          <select id="mAssassins">
+            <option value="0">0 (Nessun assassino)</option>
+            <option value="1">1 (Classico)</option>
+            <option value="2">2 (Difficile)</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="mStartTeam">Squadra che inizia</label>
+          <select id="mStartTeam">
+            <option value="random">Casuale</option>
+            <option value="red">Sempre Rossa</option>
+            <option value="blue">Sempre Blu</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="mTimer">Timer per turno</label>
+          <select id="mTimer">
+            <option value="0">Disattivato</option>
+            <option value="60">1:00</option>
+            <option value="90">1:30</option>
+            <option value="120">2:00</option>
+            <option value="180">3:00</option>
+            <option value="300">5:00</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="mMinPlayers">Minimo giocatori</label>
+          <select id="mMinPlayers">
+            <option value="2">2 giocatori (1 vs 1)</option>
+            <option value="4">4 giocatori (2 vs 2)</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="mCountdown">Conto alla rovescia</label>
+          <select id="mCountdown">
+            <option value="3">3 secondi</option>
+            <option value="5">5 secondi</option>
+            <option value="0">Immediato</option>
+          </select>
+        </div>
+        <div style="grid-column: 1 / -1;">
+          <label class="field-label" for="mPhotoMode">Foto divertenti 📸</label>
+          <select id="mPhotoMode">
+            <option value="events">Eventi speciali (Assassino, Vittoria ed Errori)</option>
+            <option value="win">Solo a fine partita</option>
+            <option value="off">Disattivate</option>
+          </select>
+        </div>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="mBonusGuess" />
+        <span><strong>Regola ufficiale +1</strong> (1 tentativo bonus a turno)</span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="mConfirmTap" />
+        <span><strong>Conferma tocco carta</strong> (evita errori su smartphone)</span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="mNoRepeats" />
+        <span><strong>Non ripetere parole già uscite</strong></span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="mAutoTimer" />
+        <span><strong>Avvia il timer automaticamente</strong> nella fase di risposta</span>
+      </label>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;">
+        <button type="button" id="cancelModalBtn">Annulla</button>
+        <button type="button" id="saveModalBtn" class="primary">Salva Impostazioni</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Foto Divertenti -->
+  <div id="photoModal" class="modal-backdrop hidden">
+    <div class="photo-card">
+      <div class="photo-top">
+        <span id="photoBadge" class="photo-badge">📸 Momento Laurea</span>
+        <button type="button" id="closePhotoBtn" class="ghost" style="padding: 6px 12px; min-height: 34px; font-size: 0.82rem;">Chiudi ✕</button>
+      </div>
+      <div class="photo-frame">
+        <div id="photoBlurBg" class="photo-blur-bg"></div>
+        <img id="photoImg" class="photo-main" alt="Foto ricordo" />
+      </div>
+      <div class="photo-caption">
+        <strong id="photoTitle"></strong>
+        <span id="photoSubtitle"></span>
+      </div>
+      <div class="photo-progress-wrap">
+        <div id="photoProgressBar" class="photo-progress-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    /* ======= COSTANTI E ASSET ======= */
+    const FALLBACK_WORDS = [
+      "TESI","CORONA","SPRITZ","RELATORE","TIROCINIO","ESAME","APPUNTI","CAFFÈ",
+      "BIBLIOTECA","FUORICORSO","PROCLAMAZIONE","TOGA","PAPIRO","FESTA","CONFETTI",
+      "ALLORO","VOTO","LODE","MATRICOLA","APPELLO","SEGRETERIA","MENSA",
+      "COINQUILINI","PENDOLARE","SLIDE","BIBLIOGRAFIA","STAGE","ERASMUS","NOTTATA","LAUREA"
+    ];
+
+    const FUN_PHOTOS = [
+      "../foto/WhatsApp Image 2026-11-28 at 8.20.00 PM.jpeg",
+      "../foto/WhatsApp Image 2026-11-28 at 8.20.07 PM.jpeg",
+      "../foto/WhatsApp Image 2026-11-28 at 8.21.25 PM (1).jpeg",
+      "../foto/WhatsApp Image 2026-11-28 at 8.21.25 PM.jpeg",
+      "../foto/WhatsApp Image 2026-11-28 at 8.22.27 PM.jpeg",
+      "../foto/WhatsApp Image 2026-11-28 at 8.23.25 PM.jpeg",
+      "../foto/WhatsApp Image 2026-11-28 at 8.24.10 PM.jpeg",
+      "../foto/WhatsApp Image 2026-11-28 at 8.25.45 PM.jpeg",
+      "../foto/WhatsApp Image 2026-11-28 at 8.32.59 PM.jpeg",
+      "../foto/WhatsApp Image 2026-11-28 at 8.36.28 PM.jpeg",
+      "../foto/WhatsApp Image 2026-11-28 at 8.38.57 PM(1).jpeg",
+      "../foto/WhatsApp Image 2026-11-28 at 8.38.57 PM.jpeg"
+    ];
+
+    const GRID_CONFIGS = {
+      "4x4": { cols: 4, total: 16, first: 6, second: 5 },
+      "5x5": { cols: 5, total: 25, first: 9, second: 8 },
+      "6x5": { cols: 6, total: 30, first: 11, second: 10 }
+    };
+
+    const PEER_PREFIX = "cn-paola-room-";
+    const RELAY_NS = "cn-paola-net-v1/";
+    const PEER_OPTIONS = {
+      debug: 0,
+      config: {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" },
+          { urls: "stun:stun2.l.google.com:19302" },
+          { urls: "stun:stun.cloudflare.com:3478" }
+        ]
+      }
+    };
+    const WSS_BROKERS = [
+      "wss://broker.emqx.io:8084/mqtt",
+      "wss://test.mosquitto.org:8081",
+      "wss://broker.hivemq.com:8884/mqtt"
+    ];
+    const WSS_FALLBACK_DELAY_MS = 2200;
+    const JOIN_ATTEMPT_TIMEOUT_MS = 15000;
+    const MAX_JOIN_RETRIES = 3;
+
+    /* ======= IDENTITÀ PERSISTENTE CLIENT ======= */
+    function getOrCreateClientId() {
+      const key = "cn_paola_client_id";
+      let id = null;
+      try { id = sessionStorage.getItem(key); } catch (_) {}
+      if (!id) {
+        id = "c_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+        try { sessionStorage.setItem(key, id); } catch (_) {}
+      }
+      return id;
+    }
+
+    function regenerateClientId() {
+      const newId = "c_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      myClientId = newId;
+      try { sessionStorage.setItem("cn_paola_client_id", newId); } catch (_) {}
+      return newId;
+    }
+
+    function getSavedNickname() {
+      try { return localStorage.getItem("cn_paola_nickname") || ""; } catch (_) { return ""; }
+    }
+
+    function saveNickname(name) {
+      try { localStorage.setItem("cn_paola_nickname", name); } catch (_) {}
+    }
+
+    let myClientId = getOrCreateClientId();
+
+    /* ======= EFFETTI AUDIO WEB AUDIO API (iOS SAFARI SAFE) ======= */
+    const SoundFX = {
+      ctx: null,
+      unlocked: false,
+      muted: (() => {
+        try { return localStorage.getItem("cn_paola_muted") === "true"; } catch (_) { return false; }
+      })(),
+
+      ensureCtx() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === "suspended" || this.ctx.state === "interrupted") {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      },
+
+      unlock() {
+        if (this.unlocked) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        try {
+          if (!this.ctx) this.ctx = new AudioCtx();
+          if (this.ctx.state === "suspended" || this.ctx.state === "interrupted") {
+            this.ctx.resume().catch(() => {});
+          }
+          const buffer = this.ctx.createBuffer(1, 1, 22050);
+          const src = this.ctx.createBufferSource();
+          src.buffer = buffer;
+          src.connect(this.ctx.destination);
+          src.start(0);
+          this.unlocked = true;
+        } catch (_) {}
+      },
+
+      tone(freq, durationSec, type = "sine", gainLevel = 0.14, delaySec = 0) {
+        const ctx = this.ensureCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime + delaySec;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(gainLevel, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + durationSec + 0.02);
+        } catch (_) {}
+      },
+
+      clueGiven() {
+        this.tone(520, 0.09, "triangle", 0.12, 0);
+        this.tone(680, 0.12, "triangle", 0.13, 0.07);
+      },
+      cardRight() {
+        this.tone(523.25, 0.1, "triangle", 0.15, 0);
+        this.tone(659.25, 0.16, "triangle", 0.16, 0.08);
+      },
+      cardWrong() {
+        this.tone(300, 0.15, "sawtooth", 0.08, 0);
+        this.tone(220, 0.22, "sawtooth", 0.08, 0.12);
+      },
+      assassin() {
+        this.tone(210, 0.2, "sawtooth", 0.12, 0);
+        this.tone(155, 0.26, "sawtooth", 0.13, 0.16);
+        this.tone(110, 0.4, "sawtooth", 0.14, 0.34);
+      },
+      timeUp() {
+        this.tone(880, 0.14, "sine", 0.16, 0);
+        this.tone(880, 0.22, "sine", 0.16, 0.18);
+      },
+      victory() {
+        this.tone(523.25, 0.12, "triangle", 0.16, 0);
+        this.tone(659.25, 0.12, "triangle", 0.16, 0.1);
+        this.tone(783.99, 0.12, "triangle", 0.16, 0.2);
+        this.tone(1046.5, 0.34, "triangle", 0.18, 0.31);
+      }
+    };
+
+    function updateMuteUI() {
+      const btn = document.getElementById("muteBtn");
+      if (btn) btn.textContent = SoundFX.muted ? "🔇 Audio OFF" : "🔊 Audio ON";
+    }
+
+    /* ======= UTILITY ======= */
+    function generateCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 5; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function extractRoomCode(raw) {
+      const str = String(raw || "").trim();
+      if (!str) return "";
+      const urlMatch = str.match(/[?&]stanza=([a-zA-Z0-9]{4,8})/i);
+      if (urlMatch) return urlMatch[1].toUpperCase();
+      const beforeQuery = str.split(/[?&#]/)[0].trim();
+      const tokens = beforeQuery.split(/[^a-zA-Z0-9]+/).filter(Boolean);
+      if (tokens.length > 1) {
+        for (let i = tokens.length - 1; i >= 0; i--) {
+          if (tokens[i].length >= 4 && tokens[i].length <= 8) return tokens[i].toUpperCase();
+        }
+      }
+      return beforeQuery.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase();
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function normalizeWord(str) {
+      return String(str || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase()
+        .trim();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function showBanner(msg, type = "info") {
+      const el = document.getElementById("globalBanner");
+      el.textContent = msg;
+      el.className = "banner show " + type;
+    }
+
+    function hideBanner() {
+      const el = document.getElementById("globalBanner");
+      el.className = "banner";
+      el.textContent = "";
+    }
+
+    function showReconnectBar(msg) {
+      const bar = document.getElementById("reconnectBar");
+      const txt = document.getElementById("reconnectText");
+      if (!bar || !txt) return;
+      txt.textContent = msg || "Connessione persa con l'Host.";
+      bar.classList.remove("hidden");
+    }
+
+    function hideReconnectBar() {
+      const bar = document.getElementById("reconnectBar");
+      if (bar) bar.classList.add("hidden");
+    }
+
+    function fallbackCopyText(text) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-9999px";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    /* ======= BRIDGE RELAY WSS (MQTT OVER WSS MULTI-BROKER) ======= */
+    const utf8Encoder = new TextEncoder();
+    const utf8Decoder = new TextDecoder();
+
+    function mqttEncodeLength(len) {
+      const out = [];
+      let n = len;
+      do {
+        let digit = n % 128;
+        n = Math.floor(n / 128);
+        if (n > 0) digit |= 128;
+        out.push(digit);
+      } while (n > 0);
+      return out;
+    }
+
+    function mqttEncodeString(str) {
+      const bytes = utf8Encoder.encode(str);
+      const out = new Uint8Array(2 + bytes.length);
+      out[0] = (bytes.length >> 8) & 0xff;
+      out[1] = bytes.length & 0xff;
+      out.set(bytes, 2);
+      return out;
+    }
+
+    function mqttBuildConnect(clientId) {
+      const vh = new Uint8Array([0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x2d]);
+      const cid = mqttEncodeString(clientId);
+      const rem = mqttEncodeLength(vh.length + cid.length);
+      const pkt = new Uint8Array(1 + rem.length + vh.length + cid.length);
+      pkt[0] = 0x10;
+      pkt.set(rem, 1);
+      pkt.set(vh, 1 + rem.length);
+      pkt.set(cid, 1 + rem.length + vh.length);
+      return pkt;
+    }
+
+    function mqttBuildSubscribe(packetId, topic) {
+      const tBytes = mqttEncodeString(topic);
+      const remLen = 2 + tBytes.length + 1;
+      const rem = mqttEncodeLength(remLen);
+      const pkt = new Uint8Array(1 + rem.length + remLen);
+      let pos = 0;
+      pkt[pos++] = 0x82;
+      pkt.set(rem, pos);
+      pos += rem.length;
+      pkt[pos++] = (packetId >> 8) & 0xff;
+      pkt[pos++] = packetId & 0xff;
+      pkt.set(tBytes, pos);
+      pos += tBytes.length;
+      pkt[pos] = 0x00;
+      return pkt;
+    }
+
+    function mqttBuildPublish(topic, jsonStr) {
+      const tBytes = mqttEncodeString(topic);
+      const pBytes = utf8Encoder.encode(jsonStr);
+      const remLen = tBytes.length + pBytes.length;
+      const rem = mqttEncodeLength(remLen);
+      const pkt = new Uint8Array(1 + rem.length + remLen);
+      let pos = 0;
+      pkt[pos++] = 0x30;
+      pkt.set(rem, pos);
+      pos += rem.length;
+      pkt.set(tBytes, pos);
+      pos += tBytes.length;
+      pkt.set(pBytes, pos);
+      return pkt;
+    }
+
+    function createMqttBridge(topics, onMessage, onReady, pinnedBrokerUrl) {
+      let ws = null;
+      let destroyed = false;
+      let connected = false;
+      let brokerIdx = 0;
+      let failCountOnCurrent = 0;
+      let connectTimer = null;
+      let pingTimer = null;
+      let retryTimer = null;
+      let rxBuf = new Uint8Array(0);
+      let nextPktId = 1;
+
+      function clearBridgeTimers() {
+        if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+        if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+      }
+
+      function scheduleBrokerRetry(advanceBroker) {
+        if (destroyed) return;
+        connected = false;
+        clearBridgeTimers();
+        if (ws) {
+          try { ws.onclose = null; ws.onerror = null; ws.onmessage = null; ws.close(); } catch (_) {}
+          ws = null;
+        }
+        if (!pinnedBrokerUrl && advanceBroker) {
+          failCountOnCurrent += 1;
+          if (failCountOnCurrent >= 2) {
+            failCountOnCurrent = 0;
+            brokerIdx = (brokerIdx + 1) % WSS_BROKERS.length;
+          }
+        }
+        retryTimer = setTimeout(connectNow, 800);
+      }
+
+      function handleChunk(chunk) {
+        const merged = new Uint8Array(rxBuf.length + chunk.length);
+        merged.set(rxBuf, 0);
+        merged.set(chunk, rxBuf.length);
+        rxBuf = merged;
+
+        while (rxBuf.length >= 2) {
+          let mult = 1;
+          let remLen = 0;
+          let idx = 1;
+          let completeLen = false;
+          while (idx < rxBuf.length && idx <= 4) {
+            const b = rxBuf[idx++];
+            remLen += (b & 127) * mult;
+            mult *= 128;
+            if ((b & 128) === 0) {
+              completeLen = true;
+              break;
+            }
+          }
+          if (!completeLen) break;
+          const totalLen = idx + remLen;
+          if (rxBuf.length < totalLen) break;
+
+          const pkt = rxBuf.subarray(0, totalLen);
+          rxBuf = rxBuf.slice(totalLen);
+
+          const pktType = pkt[0] >> 4;
+          if (pktType === 2) {
+            if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+            connected = true;
+            failCountOnCurrent = 0;
+            if (pingTimer) clearInterval(pingTimer);
+            pingTimer = setInterval(() => {
+              if (ws && ws.readyState === WebSocket.OPEN) {
+                try { ws.send(new Uint8Array([0xc0, 0x00])); } catch (_) {}
+              }
+            }, 18000);
+            if (topics.length > 0) {
+              for (const t of topics) {
+                try { ws.send(mqttBuildSubscribe(nextPktId++, t)); } catch (_) {}
+              }
+            } else if (onReady) {
+              onReady();
+            }
+          } else if (pktType === 9) {
+            // SUBACK: ora il broker inoltra i messaggi su questo topic
+            if (onReady) onReady();
+          } else if (pktType === 3) {
+            const qos = (pkt[0] >> 1) & 0x03;
+            let pos = idx;
+            if (pos + 2 > pkt.length) continue;
+            const tLen = (pkt[pos] << 8) | pkt[pos + 1];
+            pos += 2;
+            if (pos + tLen > pkt.length) continue;
+            const topic = utf8Decoder.decode(pkt.subarray(pos, pos + tLen));
+            pos += tLen;
+            if (qos > 0) pos += 2;
+            if (pos > pkt.length) continue;
+            const jsonStr = utf8Decoder.decode(pkt.subarray(pos));
+            try {
+              const parsed = JSON.parse(jsonStr);
+              onMessage(topic, parsed);
+            } catch (_) {}
+          }
+        }
+      }
+
+      function connectNow() {
+        if (destroyed || typeof WebSocket === "undefined") return;
+        clearBridgeTimers();
+        rxBuf = new Uint8Array(0);
+        const url = pinnedBrokerUrl || WSS_BROKERS[brokerIdx];
+        let sock;
+        try {
+          sock = new WebSocket(url, "mqtt");
+          sock.binaryType = "arraybuffer";
+        } catch (_) {
+          scheduleBrokerRetry(true);
+          return;
+        }
+        ws = sock;
+
+        connectTimer = setTimeout(() => {
+          if (ws === sock && !connected) scheduleBrokerRetry(true);
+        }, 6500);
+
+        sock.onopen = () => {
+          if (ws !== sock || destroyed) return;
+          const mqttCid = "cn_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+          try { sock.send(mqttBuildConnect(mqttCid)); } catch (_) {}
+        };
+
+        sock.onmessage = (ev) => {
+          if (ws !== sock || destroyed || !ev.data) return;
+          handleChunk(new Uint8Array(ev.data));
+        };
+
+        sock.onerror = () => {};
+        sock.onclose = () => {
+          if (ws !== sock || destroyed) return;
+          scheduleBrokerRetry(true);
+        };
+      }
+
+      connectNow();
+
+      return {
+        get connected() {
+          return connected && Boolean(ws && ws.readyState === WebSocket.OPEN);
+        },
+        publish(topic, obj) {
+          if (!this.connected) return false;
+          try {
+            ws.send(mqttBuildPublish(topic, JSON.stringify(obj)));
+            return true;
+          } catch (_) {
+            return false;
+          }
+        },
+        destroy() {
+          destroyed = true;
+          connected = false;
+          clearBridgeTimers();
+          if (ws) {
+            try {
+              if (ws.readyState === WebSocket.OPEN) ws.send(new Uint8Array([0xe0, 0x00]));
+              ws.onclose = null;
+              ws.close();
+            } catch (_) {}
+            ws = null;
+          }
+        }
+      };
+    }
+
+    /* ======= STATO RETE & GIOCO ======= */
+    let peer = null;
+    let isHost = false;
+    let hostConn = null;
+    let hostRelay = null;
+    let guestRelay = null;
+    let wssFallbackTimer = null;
+    let joinAttemptStartedMs = 0;
+    let wssMsgSeq = 0;
+    const myRelaySessionId = "rs_" + Math.random().toString(36).slice(2, 10);
+    const wssGuestConns = new Map();
+    const clientConns = new Map(); // clientId -> conn (PeerJS o virtuale WSS)
+    const peerToClient = new Map(); // conn.peer -> clientId
+
+    let roomCode = "";
+    let receivedFirstState = false;
+    let joinRetryInterval = null;
+    let joinTimeoutTimer = null;
+    let guestHeartbeatInterval = null;
+    let guestAutoReconnectTimer = null;
+    let guestReconnectAttempt = 0;
+    let lastHostActivityMs = 0;
+    let isIntentionalLeave = false;
+    let wakeLockSentinel = null;
+
+    let hostOpenTimeout = null;
+    let hostWatchdogInterval = null;
+    let hostTimerTimeout = null;
+    let countdownInterval = null;
+    let hostRecreateLock = false;
+
+    let allWords = [];
+    let usedWords = new Set();
+    let photoQueue = [];
+    let photoSeq = 0;
+
+    function readSettingsFromStartScreen() {
+      return {
+        title: document.getElementById("cfgTitle").value.trim() || "Nome in Codice",
+        grid: document.getElementById("cfgGrid").value,
+        assassins: parseInt(document.getElementById("cfgAssassins").value, 10),
+        startTeam: document.getElementById("cfgStartTeam").value,
+        timerDuration: parseInt(document.getElementById("cfgTimer").value, 10),
+        minPlayers: parseInt(document.getElementById("cfgMinPlayers").value, 10) || 2,
+        countdownSec: parseInt(document.getElementById("cfgCountdown").value, 10),
+        photoMode: document.getElementById("cfgPhotoMode").value,
+        bonusGuess: document.getElementById("cfgBonusGuess").checked,
+        confirmTap: document.getElementById("cfgConfirmTap").checked,
+        noRepeats: document.getElementById("cfgNoRepeats").checked,
+        autoTimer: document.getElementById("cfgAutoTimer").checked
+      };
+    }
+
+    function createEmptyHostState() {
+      const s = readSettingsFromStartScreen();
+      return {
+        matchId: 0,
+        phase: "lobby",
+        settings: s,
+        players: [],
+        countdown: null,
+        cards: [],
+        currentTurn: "red",
+        turnPhase: "clue",
+        clue: null,
+        clueHistory: [],
+        lastEventMsg: "",
+        lastEventTone: "info",
+        eventSeq: 0,
+        gameOver: false,
+        winner: null,
+        winReason: "",
+        timerRunning: false,
+        timerEndMs: 0,
+        timeLeftMs: s.timerDuration * 1000,
+        photoMoment: null,
+        neutralPhotoSkip: 0
+      };
+    }
+
+    let hostState = createEmptyHostState();
+
+    // Stato pubblico lato client (Host incluso tramite proiezione per anti-cheat)
+    let publicState = null;
+    let renderedBoardKey = "";
+    let pendingCardIndex = null;
+    let localTimerEndWallMs = 0;
+    let localTimeLeftMs = 0;
+    let uiTimerInterval = null;
+    let lastProcessedEventSeq = 0;
+    let lastShownPhotoId = 0;
+    let photoAutoCloseTimer = null;
+    let preloadedPhotoSrc = "";
+
+    /* ======= WAKE LOCK & PULIZIA ======= */
+    async function requestWakeLock() {
+      if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+      try {
+        if (wakeLockSentinel && !wakeLockSentinel.released) return;
+        wakeLockSentinel = await navigator.wakeLock.request("screen");
+        wakeLockSentinel.addEventListener("release", () => { wakeLockSentinel = null; });
+      } catch (_) {}
+    }
+
+    async function releaseWakeLock() {
+      if (!wakeLockSentinel) return;
+      try { await wakeLockSentinel.release(); } catch (_) {}
+      wakeLockSentinel = null;
+    }
+
+    function clearHostTimers() {
+      if (hostOpenTimeout) { clearTimeout(hostOpenTimeout); hostOpenTimeout = null; }
+      if (hostTimerTimeout) { clearTimeout(hostTimerTimeout); hostTimerTimeout = null; }
+      if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
+    }
+
+    function stopHostWatchdog() {
+      if (hostWatchdogInterval) { clearInterval(hostWatchdogInterval); hostWatchdogInterval = null; }
+    }
+
+    function clearGuestTimers() {
+      if (joinRetryInterval) { clearInterval(joinRetryInterval); joinRetryInterval = null; }
+      if (joinTimeoutTimer) { clearTimeout(joinTimeoutTimer); joinTimeoutTimer = null; }
+      if (guestHeartbeatInterval) { clearInterval(guestHeartbeatInterval); guestHeartbeatInterval = null; }
+      if (guestAutoReconnectTimer) { clearTimeout(guestAutoReconnectTimer); guestAutoReconnectTimer = null; }
+      if (wssFallbackTimer) { clearTimeout(wssFallbackTimer); wssFallbackTimer = null; }
+    }
+
+    function cleanupPeer() {
+      clearHostTimers();
+      stopHostWatchdog();
+      clearGuestTimers();
+      if (hostConn) { try { hostConn.close(); } catch (_) {} hostConn = null; }
+      if (guestRelay) { try { guestRelay.destroy(); } catch (_) {} guestRelay = null; }
+      if (hostRelay) { try { hostRelay.destroy(); } catch (_) {} hostRelay = null; }
+      wssGuestConns.clear();
+      for (const conn of clientConns.values()) {
+        try { conn.close(); } catch (_) {}
+      }
+      clientConns.clear();
+      peerToClient.clear();
+      if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
+      joinAttemptStartedMs = 0;
+      receivedFirstState = false;
+      renderedBoardKey = "";
+      pendingCardIndex = null;
+    }
+
+    /* ======= REGOLE GIOCATORE ======= */
+    function canPlayerGuess(player, s) {
+      if (!player || !s || s.phase !== "playing" || s.gameOver) return false;
+      if (s.turnPhase !== "guess" || player.team !== s.currentTurn) return false;
+      const teamMembers = s.players.filter(p => p.team === s.currentTurn && p.connected !== false);
+      if (teamMembers.length <= 1) return true;
+      return !player.isSpymaster;
+    }
+
+    function canPlayerGiveClue(player, s) {
+      if (!player || !s || s.phase !== "playing" || s.gameOver) return false;
+      return s.turnPhase === "clue" && player.team === s.currentTurn && player.isSpymaster;
+    }
+
+    /* ======= CARICAMENTO PAROLE ======= */
+    async function loadWords() {
+      try {
+        const res = await fetch("./parole.txt?v=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const text = await res.text();
+        const parsed = [...new Set(text.split(/\r?\n/).map(w => w.trim()).filter(Boolean))];
+        const needed = GRID_CONFIGS[hostState.settings.grid].total;
+
+        if (parsed.length < needed) {
+          showBanner(`parole.txt ha ${parsed.length} parole, ma la griglia ${hostState.settings.grid} ne richiede ${needed}. Completo con parole di esempio.`, "info");
+          allWords = [...parsed, ...FALLBACK_WORDS.filter(w => !parsed.includes(w))];
+        } else {
+          allWords = parsed;
+        }
+      } catch (_) {
+        allWords = [...FALLBACK_WORDS];
+        showBanner("Modalità anteprima locale: parole.txt non letto (su GitHub Pages si caricherà da solo). Uso parole di esempio.", "info");
+      }
+    }
+
+    /* ======= HOST: RECOVERY E WATCHDOG ======= */
+    function updateHostRoleBadge() {
+      const badge = document.getElementById("roleBadge");
+      if (isHost && badge) {
+        badge.textContent = "Sei l'Host — relay " + (hostRelay && hostRelay.connected ? "✅ attivo" : "⏳ connessione...");
+      }
+    }
+
+    function ensureHostPeerAlive() {
+      if (!isHost || !roomCode || isIntentionalLeave || hostRecreateLock) return;
+      if (!peer || peer.destroyed) {
+        hostRecreateLock = true;
+        setTimeout(() => {
+          hostRecreateLock = false;
+          if (isHost && roomCode && !isIntentionalLeave && (!peer || peer.destroyed)) {
+            bindHostPeer(true);
+          }
+        }, 300);
+        return;
+      }
+      if (peer.disconnected) {
+        const targetPeer = peer;
+        try { targetPeer.reconnect(); } catch (_) {}
+        setTimeout(() => {
+          if (isHost && roomCode && !isIntentionalLeave && peer === targetPeer && (targetPeer.destroyed || targetPeer.disconnected)) {
+            try { targetPeer.destroy(); } catch (_) {}
+            peer = null;
+            bindHostPeer(true);
+          }
+        }, 2800);
+      }
+    }
+
+    function checkHostTimerDeadline() {
+      if (!isHost || !hostState.timerRunning || hostState.timerEndMs <= 0) return;
+      if (Date.now() < hostState.timerEndMs) return;
+      stopHostTimer();
+      hostState.timeLeftMs = 0;
+      hostState.eventSeq += 1;
+      hostState.lastEventTone = "timeup";
+      hostState.lastEventMsg = "⏰ Tempo scaduto per questo turno!";
+      broadcastState();
+    }
+
+    function startHostWatchdog() {
+      updateHostRoleBadge();
+      stopHostWatchdog();
+      hostWatchdogInterval = setInterval(() => {
+        updateHostRoleBadge();
+        checkHostTimerDeadline();
+        if (isHost && roomCode && !isIntentionalLeave) {
+          if (typeof Peer !== "undefined" && typeof RTCPeerConnection !== "undefined") {
+            if (!peer || peer.destroyed || peer.disconnected) ensureHostPeerAlive();
+          }
+          if (!hostRelay) startHostRelay();
+          const now = Date.now();
+          for (const vConn of wssGuestConns.values()) {
+            if (vConn.open && now - vConn.lastSeenMs > 26000) {
+              vConn.close();
+              handleGuestDisconnect(vConn);
+            }
+          }
+        }
+      }, 1500);
+    }
+
+    /* ======= LIFECYCLE MOBILE (SENZA window.onfocus!) ======= */
+    function checkMobileReconnection() {
+      if (!roomCode || isIntentionalLeave) return;
+      requestWakeLock();
+
+      if (isHost) {
+        checkHostTimerDeadline();
+        if (!hostRelay) startHostRelay();
+        if (typeof Peer !== "undefined" && typeof RTCPeerConnection !== "undefined") {
+          ensureHostPeerAlive();
+        }
+        return;
+      }
+
+      const isActivelyJoining = !receivedFirstState && joinAttemptStartedMs > 0 && (Date.now() - joinAttemptStartedMs < JOIN_ATTEMPT_TIMEOUT_MS);
+      if (isActivelyJoining) return;
+
+      const connClosed = !hostConn || !hostConn.open;
+      const staleHeartbeat = receivedFirstState && lastHostActivityMs > 0 && Date.now() - lastHostActivityMs > 20000;
+      if (connClosed || staleHeartbeat) {
+        showReconnectBar("Riconnessione alla stanza in corso...");
+        joinRoom(roomCode, true);
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") checkMobileReconnection();
+    });
+    window.addEventListener("pageshow", (e) => {
+      if (e && e.persisted) checkMobileReconnection();
+    });
+    window.addEventListener("online", () => {
+      checkMobileReconnection();
+    });
+    window.addEventListener("pagehide", () => {
+      if (!isHost && hostConn && hostConn.open) {
+        try { hostConn.send({ type: "LEAVE", clientId: myClientId }); } catch (_) {}
+      }
+    });
+    window.addEventListener("beforeunload", (e) => {
+      if (isHost && roomCode && hostState.phase === "playing" && !hostState.gameOver) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    });
+
+    /* ======= RETE HOST ======= */
+    function startHostRelay() {
+      if (!isHost || !roomCode) return;
+      if (hostRelay) { try { hostRelay.destroy(); } catch (_) {} hostRelay = null; }
+
+      const activeCode = roomCode;
+      const hostTopic = RELAY_NS + activeCode + "/host";
+
+      const bridges = WSS_BROKERS.map((brokerUrl) => {
+        let thisBridge = null;
+        thisBridge = createMqttBridge(
+          [hostTopic],
+          (_topic, packet) => {
+            if (!isHost || roomCode !== activeCode || !packet || typeof packet !== "object") return;
+            const from = String(packet.from || "").trim();
+            const msg = packet.msg;
+            if (!from || !msg || typeof msg !== "object") return;
+
+            let vConn = wssGuestConns.get(from);
+            if (!vConn) {
+              vConn = {
+                peer: "wss_" + from,
+                isWss: true,
+                open: true,
+                bridge: thisBridge,
+                lastSeenMs: Date.now(),
+                seenMids: new Set(),
+                send(payload) {
+                  if (!this.open) return;
+                  const targetBridge = (this.bridge && this.bridge.connected) ? this.bridge : bridges.find(b => b.connected);
+                  if (targetBridge) targetBridge.publish(RELAY_NS + activeCode + "/p/" + from, payload);
+                },
+                close() {
+                  this.open = false;
+                  wssGuestConns.delete(from);
+                }
+              };
+              wssGuestConns.set(from, vConn);
+            } else {
+              vConn.open = true;
+              vConn.bridge = thisBridge;
+              vConn.lastSeenMs = Date.now();
+            }
+
+            if (packet.mid != null) {
+              if (vConn.seenMids.has(packet.mid)) return;
+              vConn.seenMids.add(packet.mid);
+              if (vConn.seenMids.size > 100) {
+                const oldest = vConn.seenMids.values().next().value;
+                vConn.seenMids.delete(oldest);
+              }
+            }
+
+            if (msg.type === "LEAVE") {
+              vConn.close();
+              handleGuestDisconnect(vConn);
+              return;
+            }
+            handleHostMessage(vConn, msg);
+          },
+          () => {
+            if (isHost && roomCode === activeCode) {
+              updateHostRoleBadge();
+              const createBtn = document.getElementById("createRoomBtn");
+              if (createBtn && createBtn.disabled) {
+                createBtn.disabled = false;
+                createBtn.textContent = "Crea Stanza con queste Impostazioni";
+                const url = new URL(window.location.href);
+                url.searchParams.delete("stanza");
+                window.history.replaceState({}, "", url);
+                document.getElementById("connectStatus").textContent = "";
+                startHostWatchdog();
+                enterLobbyView();
+                broadcastState();
+              }
+            }
+          },
+          brokerUrl
+        );
+        return thisBridge;
+      });
+
+      hostRelay = {
+        get connected() { return bridges.some(b => b.connected); },
+        destroy() { bridges.forEach(b => { try { b.destroy(); } catch (_) {} }); }
+      };
+    }
+
+    async function createRoom(forcedCode) {
+      if (typeof Peer === "undefined" && typeof WebSocket === "undefined") {
+        showBanner("Connessione di rete non disponibile. Controlla Internet e ricarica la pagina.", "error");
+        return;
+      }
+
+      SoundFX.ensureCtx();
+      cleanupPeer();
+      hideBanner();
+      hideReconnectBar();
+      isIntentionalLeave = false;
+
+      isHost = true;
+      hostState = createEmptyHostState();
+      usedWords.clear();
+      photoQueue = shuffle(FUN_PHOTOS);
+      roomCode = (forcedCode || generateCode()).toUpperCase();
+      try { sessionStorage.setItem("cn_paola_hosting_room", roomCode); } catch (_) {}
+
+      const createBtn = document.getElementById("createRoomBtn");
+      if (createBtn) {
+        createBtn.disabled = true;
+        createBtn.textContent = "Creazione stanza...";
+      }
+      document.getElementById("connectStatus").textContent = "Caricamento parole e creazione stanza...";
+
+      await loadWords();
+      requestWakeLock();
+
+      const savedName = getSavedNickname().trim() || "Giocatore 1";
+      hostState.players = [{
+        id: myClientId,
+        name: savedName.slice(0, 18),
+        team: "red",
+        isSpymaster: false,
+        ready: false,
+        connected: true
+      }];
+
+      document.getElementById("editSettingsBtn").classList.remove("hidden");
+      document.getElementById("backToLobbyBtn").classList.remove("hidden");
+
+      startHostRelay();
+      if (typeof Peer !== "undefined" && typeof RTCPeerConnection !== "undefined") {
+        bindHostPeer(false);
+      }
+    }
+
+    function bindHostPeer(isRebind = false) {
+      const createBtn = document.getElementById("createRoomBtn");
+      const myPeer = new Peer(PEER_PREFIX + roomCode, PEER_OPTIONS);
+      peer = myPeer;
+
+      if (hostOpenTimeout) clearTimeout(hostOpenTimeout);
+      hostOpenTimeout = setTimeout(() => {
+        hostOpenTimeout = null;
+        if (peer !== myPeer) return;
+        if (!isRebind && (!hostRelay || !hostRelay.connected)) {
+          if (createBtn) {
+            createBtn.disabled = false;
+            createBtn.textContent = "Crea Stanza con queste Impostazioni";
+          }
+          const msg = "Il server di rete sta impiegando troppo tempo a rispondere. Riprova tra qualche secondo.";
+          document.getElementById("connectStatus").textContent = msg;
+          showBanner(msg, "error");
+          cleanupPeer();
+          roomCode = "";
+        }
+      }, 12000);
+
+      myPeer.on("open", () => {
+        if (peer !== myPeer) return;
+        if (hostOpenTimeout) { clearTimeout(hostOpenTimeout); hostOpenTimeout = null; }
+        if (createBtn) {
+          createBtn.disabled = false;
+          createBtn.textContent = "Crea Stanza con queste Impostazioni";
+        }
+        // Mai lasciare ?stanza= sull'URL dell'Host
+        const url = new URL(window.location.href);
+        url.searchParams.delete("stanza");
+        window.history.replaceState({}, "", url);
+
+        document.getElementById("connectStatus").textContent = "";
+        startHostWatchdog();
+        if (!isRebind) enterLobbyView();
+        broadcastState();
+      });
+
+      myPeer.on("disconnected", () => {
+        if (peer !== myPeer) return;
+        if (isHost && !myPeer.destroyed && !isIntentionalLeave) ensureHostPeerAlive();
+      });
+
+      myPeer.on("connection", (conn) => {
+        if (peer !== myPeer) return;
+        conn.on("open", () => {
+          if (peer !== myPeer) return;
+          try {
+            conn.send({ type: "WELCOME" });
+            const knownCid = peerToClient.get(conn.peer);
+            if (knownCid) {
+              conn.send({ type: "STATE", state: buildPublicStateFor(knownCid) });
+            }
+          } catch (_) {}
+        });
+
+        conn.on("data", (msg) => {
+          if (peer !== myPeer) return;
+          handleHostMessage(conn, msg);
+        });
+
+        conn.on("close", () => {
+          if (peer !== myPeer) return;
+          handleGuestDisconnect(conn);
+        });
+
+        conn.on("error", () => {
+          if (peer !== myPeer) return;
+          handleGuestDisconnect(conn);
+        });
+      });
+
+      myPeer.on("error", (err) => {
+        if (peer !== myPeer) return;
+        if (err.type === "unavailable-id") {
+          if (isRebind) {
+            setTimeout(() => {
+              if (isHost && roomCode && !isIntentionalLeave && peer === myPeer) {
+                try { myPeer.destroy(); } catch (_) {}
+                peer = null;
+                bindHostPeer(true);
+              }
+            }, 2000);
+          } else {
+            createRoom(generateCode());
+          }
+        }
+      });
+    }
+
+    /* ======= RETE GUEST ======= */
+    function scheduleGuestAutoReconnect(reasonMsg, customDelayMs, maxLimit) {
+      if (isHost || isIntentionalLeave || !roomCode) return;
+      showReconnectBar(reasonMsg || "Connessione interrotta. Riconnessione automatica...");
+      if (guestAutoReconnectTimer) return;
+      const limit = maxLimit || MAX_JOIN_RETRIES;
+      if (guestReconnectAttempt >= limit) {
+        showReconnectBar("Connessione persa con l'Host. Tocca Riconnetti.");
+        return;
+      }
+      const delays = [1500, 2500, 3500];
+      const waitMs = customDelayMs || delays[guestReconnectAttempt] || 3000;
+      guestReconnectAttempt += 1;
+
+      guestAutoReconnectTimer = setTimeout(() => {
+        guestAutoReconnectTimer = null;
+        if (!isHost && !isIntentionalLeave && roomCode) joinRoom(roomCode, true);
+      }, waitMs);
+    }
+
+    function startGuestHeartbeat() {
+      if (guestHeartbeatInterval) clearInterval(guestHeartbeatInterval);
+      guestHeartbeatInterval = setInterval(() => {
+        if (isHost || isIntentionalLeave || !roomCode) return;
+        if (hostConn && hostConn.open) {
+          try { hostConn.send({ type: "PING", clientId: myClientId }); } catch (_) {}
+        }
+        if (receivedFirstState && lastHostActivityMs > 0 && Date.now() - lastHostActivityMs > 22000) {
+          scheduleGuestAutoReconnect("Connessione mobile silenziosa: riconnessione...");
+        }
+      }, 8000);
+    }
+
+    function joinRoom(codeRaw, isSilentReconnect = false) {
+      if (typeof Peer === "undefined" && typeof WebSocket === "undefined") {
+        showBanner("Connessione di rete non disponibile. Controlla Internet e ricarica la pagina.", "error");
+        return;
+      }
+
+      SoundFX.ensureCtx();
+      const code = extractRoomCode(codeRaw);
+      if (!code) {
+        showBanner("Inserisci il codice della stanza.", "error");
+        return;
+      }
+
+      const codeInputEl = document.getElementById("joinCodeInput");
+      if (codeInputEl && document.activeElement !== codeInputEl) codeInputEl.value = code;
+
+      cleanupPeer();
+      try {
+        if (sessionStorage.getItem("cn_paola_hosting_room")) {
+          sessionStorage.removeItem("cn_paola_hosting_room");
+          regenerateClientId();
+        }
+      } catch (_) {}
+
+      if (!isSilentReconnect) {
+        hideBanner();
+        hideReconnectBar();
+        guestReconnectAttempt = 0;
+      }
+      isIntentionalLeave = false;
+      isHost = false;
+      roomCode = code;
+      receivedFirstState = false;
+      joinAttemptStartedMs = Date.now();
+      lastHostActivityMs = Date.now();
+      requestWakeLock();
+
+      document.getElementById("editSettingsBtn").classList.add("hidden");
+      document.getElementById("backToLobbyBtn").classList.add("hidden");
+
+      const statusEl = document.getElementById("connectStatus");
+      const retryBtn = document.getElementById("retryJoinBtn");
+      const joinBtn = document.getElementById("joinRoomBtn");
+      if (joinBtn) {
+        joinBtn.disabled = true;
+        joinBtn.textContent = "Connessione...";
+      }
+      statusEl.textContent = "Connessione alla stanza " + code + "...";
+      retryBtn.classList.add("hidden");
+
+      let wssConnCandidate = null;
+
+      function sendJoinVia(targetConn) {
+        if (!targetConn || !targetConn.open) return;
+        try {
+          targetConn.send({
+            type: "JOIN",
+            clientId: myClientId,
+            name: getSavedNickname().trim()
+          });
+        } catch (_) {}
+      }
+
+      function handleIncomingGuestPacket(sourceConn, msg) {
+        if (!msg || typeof msg !== "object") return;
+        if (receivedFirstState && hostConn && sourceConn !== hostConn) return;
+        lastHostActivityMs = Date.now();
+
+        if (msg.type === "WELCOME") {
+          if (!receivedFirstState) sendJoinVia(sourceConn);
+          return;
+        }
+
+        if (msg.type === "ASSIGN_ID" && msg.clientId) {
+          myClientId = String(msg.clientId);
+          try { sessionStorage.setItem("cn_paola_client_id", myClientId); } catch (_) {}
+          if (publicState) renderAll();
+          return;
+        }
+
+        if (msg.type === "PONG") {
+          hideReconnectBar();
+          return;
+        }
+
+        if (msg.type === "CLUE_REJECTED") {
+          showClueError(msg.reason || "Indizio non valido.");
+          return;
+        }
+
+        if (msg.type === "STATE") {
+          if (!receivedFirstState) {
+            receivedFirstState = true;
+            joinAttemptStartedMs = 0;
+            guestReconnectAttempt = 0;
+            hostConn = sourceConn;
+
+            if (sourceConn.isWss) {
+              if (peer) {
+                const stalePeer = peer;
+                peer = null;
+                try { stalePeer.destroy(); } catch (_) {}
+              }
+            } else {
+              if (wssFallbackTimer) { clearTimeout(wssFallbackTimer); wssFallbackTimer = null; }
+              if (wssConnCandidate) { try { wssConnCandidate.close(); } catch (_) {} wssConnCandidate = null; }
+              if (guestRelay) { try { guestRelay.destroy(); } catch (_) {} guestRelay = null; }
+            }
+
+            if (joinRetryInterval) { clearInterval(joinRetryInterval); joinRetryInterval = null; }
+            if (joinTimeoutTimer) { clearTimeout(joinTimeoutTimer); joinTimeoutTimer = null; }
+            if (guestAutoReconnectTimer) { clearTimeout(guestAutoReconnectTimer); guestAutoReconnectTimer = null; }
+            if (joinBtn) { joinBtn.disabled = false; joinBtn.textContent = "Entra"; }
+
+            const url = new URL(window.location.href);
+            url.searchParams.set("stanza", roomCode);
+            window.history.replaceState({}, "", url);
+
+            document.getElementById("roleBadge").textContent = "Connesso alla stanza";
+            startGuestHeartbeat();
+            statusEl.textContent = "";
+            retryBtn.classList.add("hidden");
+            hideBanner();
+            hideReconnectBar();
+            enterLobbyView();
+          }
+          applyPublicState(msg.state);
+        }
+      }
+
+      function startGuestRelayFallback() {
+        if (isHost || isIntentionalLeave || receivedFirstState || roomCode !== code || guestRelay) return;
+        const activeCode = code;
+        const myTopic = RELAY_NS + activeCode + "/p/" + myRelaySessionId;
+        statusEl.textContent = "Relay: connessione tra reti diverse...";
+
+        let activeBridge = null;
+
+        const onBrokerReady = () => {
+          if (isHost || isIntentionalLeave || receivedFirstState || roomCode !== activeCode) return;
+          statusEl.textContent = "Relay attivo, cerco la stanza " + activeCode + "...";
+          if (!wssConnCandidate) {
+            wssConnCandidate = {
+              open: true,
+              isWss: true,
+              send(payload) {
+                if (!this.open || !guestRelay) return;
+                const mid = ++wssMsgSeq;
+                const broadcastToAll = !activeBridge || !activeBridge.connected || (payload && payload.type === "JOIN");
+                guestRelay.publish(
+                  RELAY_NS + activeCode + "/host",
+                  { from: myRelaySessionId, mid, msg: payload },
+                  broadcastToAll
+                );
+              },
+              close() {
+                this.open = false;
+                if (guestRelay) { try { guestRelay.destroy(); } catch (_) {} guestRelay = null; }
+              }
+            };
+            if (!hostConn) hostConn = wssConnCandidate;
+          }
+          sendJoinVia(wssConnCandidate);
+        };
+
+        const guestBridges = WSS_BROKERS.map((url) => {
+          let thisBridge = null;
+          thisBridge = createMqttBridge(
+            [myTopic],
+            (_topic, payload) => {
+              if (isHost || isIntentionalLeave || roomCode !== activeCode || !wssConnCandidate) return;
+              activeBridge = thisBridge;
+              handleIncomingGuestPacket(wssConnCandidate, payload);
+            },
+            onBrokerReady,
+            url
+          );
+          return thisBridge;
+        });
+
+        guestRelay = {
+          get connected() { return guestBridges.some(b => b.connected); },
+          publish(topic, obj, toAll) {
+            if (!toAll && activeBridge && activeBridge.connected) return activeBridge.publish(topic, obj);
+            const live = guestBridges.filter(b => b.connected);
+            if (!live.length) return false;
+            live.forEach(b => b.publish(topic, obj));
+            return true;
+          },
+          destroy() { guestBridges.forEach(b => { try { b.destroy(); } catch (_) {} }); }
+        };
+      }
+
+      joinRetryInterval = setInterval(() => {
+        if (receivedFirstState || isIntentionalLeave || roomCode !== code) {
+          clearInterval(joinRetryInterval);
+          joinRetryInterval = null;
+          return;
+        }
+        if (hostConn && hostConn.open && hostConn !== wssConnCandidate) sendJoinVia(hostConn);
+        if (wssConnCandidate && wssConnCandidate.open) sendJoinVia(wssConnCandidate);
+      }, 1400);
+
+      joinTimeoutTimer = setTimeout(() => {
+        joinTimeoutTimer = null;
+        if (!receivedFirstState && roomCode === code) {
+          joinAttemptStartedMs = 0;
+          if (joinBtn) { joinBtn.disabled = false; joinBtn.textContent = "Entra"; }
+          retryBtn.classList.remove("hidden");
+          const slowMsg = `Stanza "${code}" non trovata o Host offline. Chiedi all'Host di tenere la pagina aperta in primo piano e riprova.`;
+          statusEl.textContent = slowMsg;
+          showBanner(slowMsg, "error");
+          showReconnectBar(`Stanza "${code}" non raggiungibile.`);
+        }
+      }, JOIN_ATTEMPT_TIMEOUT_MS);
+
+      const canUseWebRTC = !window.__FORCE_WSS_RELAY__ && typeof Peer !== "undefined" && typeof RTCPeerConnection !== "undefined";
+      if (!canUseWebRTC) {
+        startGuestRelayFallback();
+        return;
+      }
+
+      wssFallbackTimer = setTimeout(() => {
+        wssFallbackTimer = null;
+        startGuestRelayFallback();
+      }, WSS_FALLBACK_DELAY_MS);
+
+      const myPeer = new Peer(undefined, PEER_OPTIONS);
+      peer = myPeer;
+
+      myPeer.on("open", () => {
+        if (peer !== myPeer || receivedFirstState) return;
+        const conn = myPeer.connect(PEER_PREFIX + roomCode, { reliable: true });
+        if (!hostConn) hostConn = conn;
+
+        setTimeout(() => {
+          try {
+            const pc = conn.peerConnection;
+            if (pc) {
+              pc.addEventListener("iceconnectionstatechange", () => {
+                if (!receivedFirstState && (pc.iceConnectionState === "failed" || pc.iceConnectionState === "disconnected")) {
+                  startGuestRelayFallback();
+                }
+              });
+            }
+          } catch (_) {}
+        }, 50);
+
+        conn.on("open", () => {
+          if (peer !== myPeer || receivedFirstState) return;
+          lastHostActivityMs = Date.now();
+          sendJoinVia(conn);
+        });
+
+        conn.on("data", (msg) => {
+          if (receivedFirstState && hostConn !== conn) return;
+          handleIncomingGuestPacket(conn, msg);
+        });
+
+        conn.on("close", () => {
+          if (hostConn !== conn) return;
+          if (!receivedFirstState) { startGuestRelayFallback(); return; }
+          if (!isIntentionalLeave) {
+            if (joinBtn) { joinBtn.disabled = false; joinBtn.textContent = "Entra"; }
+            retryBtn.classList.remove("hidden");
+            scheduleGuestAutoReconnect("Connessione persa con l'Host. Riconnessione...");
+          }
+        });
+
+        conn.on("error", () => {
+          if (!receivedFirstState) { startGuestRelayFallback(); return; }
+          if (hostConn !== conn) return;
+          if (!isIntentionalLeave) {
+            if (joinBtn) { joinBtn.disabled = false; joinBtn.textContent = "Entra"; }
+            retryBtn.classList.remove("hidden");
+            scheduleGuestAutoReconnect("Errore di rete con l'Host. Riconnessione...");
+          }
+        });
+      });
+
+      myPeer.on("disconnected", () => {
+        if (peer !== myPeer) return;
+        if (!isHost && !myPeer.destroyed && !isIntentionalLeave) {
+          try { myPeer.reconnect(); } catch (_) {}
+        }
+      });
+
+      myPeer.on("error", () => {
+        if (peer !== myPeer || receivedFirstState) return;
+        startGuestRelayFallback();
+      });
+    }
+
+    function sendToHost(msg) {
+      const payload = { ...msg, clientId: myClientId };
+      if (isHost) {
+        handleHostMessage(null, payload);
+      } else if (hostConn && hostConn.open) {
+        try {
+          hostConn.send(payload);
+        } catch (_) {
+          showReconnectBar("Connessione con l'Host momentaneamente assente.");
+        }
+      } else {
+        showReconnectBar("Connessione con l'Host momentaneamente assente.");
+      }
+    }
+
+    /* ======= ANTI-CHEAT: PROIEZIONE STATO PER DESTINATARIO ======= */
+    function buildPublicStateFor(recipientId) {
+      const s = hostState;
+      const recipient = s.players.find(p => p.id === recipientId);
+      const canSeeKey = s.gameOver || Boolean(recipient && recipient.isSpymaster);
+
+      const redLeft = s.cards.filter(c => c.role === "red" && !c.revealed).length;
+      const blueLeft = s.cards.filter(c => c.role === "blue" && !c.revealed).length;
+
+      // Agli Operativi NON vengono MAI inviati i ruoli delle carte ancora coperte
+      const projectedCards = s.cards.map(c => ({
+        word: c.word,
+        revealed: c.revealed,
+        role: (c.revealed || canSeeKey) ? c.role : null
+      }));
+
+      const timerRemainingMs = (s.timerRunning && s.timerEndMs > 0)
+        ? Math.max(0, s.timerEndMs - Date.now())
+        : s.timeLeftMs;
+
+      const nextPhoto = (s.settings.photoMode !== "off" && photoQueue.length > 0)
+        ? photoQueue[0]
+        : null;
+
+      return {
+        matchId: s.matchId,
+        roomCode,
+        phase: s.phase,
+        settings: { ...s.settings },
+        players: s.players.map(p => ({ ...p })),
+        countdown: s.countdown,
+        cards: projectedCards,
+        redLeft,
+        blueLeft,
+        currentTurn: s.currentTurn,
+        turnPhase: s.turnPhase,
+        clue: s.clue ? { ...s.clue } : null,
+        clueHistory: s.clueHistory.map(h => ({ ...h })),
+        lastEventMsg: s.lastEventMsg,
+        lastEventTone: s.lastEventTone,
+        eventSeq: s.eventSeq,
+        gameOver: s.gameOver,
+        winner: s.winner,
+        winReason: s.winReason,
+        timerRunning: s.timerRunning,
+        timerRemainingMs,
+        photoMoment: s.photoMoment ? { ...s.photoMoment } : null,
+        nextPhoto
+      };
+    }
+
+    function broadcastState() {
+      if (!isHost) return;
+      for (const [cid, conn] of clientConns.entries()) {
+        if (conn && conn.open) {
+          try {
+            conn.send({ type: "STATE", state: buildPublicStateFor(cid) });
+          } catch (_) {}
+        } else if (!conn) {
+          clientConns.delete(cid);
+        }
+      }
+      applyPublicState(buildPublicStateFor(myClientId));
+    }
+
+    /* ======= LOGICA AUTOREVOLE HOST ======= */
+    function handleGuestDisconnect(conn) {
+      if (!isHost || !conn) return;
+      const cid = peerToClient.get(conn.peer);
+      if (!cid) return;
+      peerToClient.delete(conn.peer);
+      if (clientConns.get(cid) !== conn) return;
+      clientConns.delete(cid);
+
+      const player = hostState.players.find(p => p.id === cid);
+      if (!player) return;
+
+      if (hostState.phase === "lobby") {
+        hostState.players = hostState.players.filter(p => p.id !== cid);
+        cancelCountdown();
+        checkReadyStatus();
+      } else {
+        // Durante la partita conserva squadra e ruolo Capo Squadra per riconnessione istantanea
+        player.connected = false;
+      }
+      broadcastState();
+    }
+
+    function pickPhotoForEvent(badge, title, subtitle, durationMs = 3000) {
+      if (hostState.settings.photoMode === "off" || FUN_PHOTOS.length === 0) return;
+      if (!photoQueue.length) photoQueue = shuffle(FUN_PHOTOS);
+      const photo = photoQueue.shift();
+      if (!photoQueue.length) photoQueue = shuffle(FUN_PHOTOS);
+      hostState.photoMoment = {
+        id: ++photoSeq,
+        photo,
+        badge,
+        title,
+        subtitle,
+        durationMs
+      };
+    }
+
+    function handleHostMessage(conn, msg) {
+      if (!isHost || !msg || typeof msg !== "object") return;
+
+      if (conn && msg.type === "LEAVE") {
+        handleGuestDisconnect(conn);
+        return;
+      }
+
+      if (conn && msg.type === "PING") {
+        if (conn.open) { try { conn.send({ type: "PONG" }); } catch (_) {} }
+        return;
+      }
+
+      let cid = conn
+        ? (peerToClient.get(conn.peer) || (msg.type === "JOIN" ? String(msg.clientId || "") : ""))
+        : myClientId;
+      if (!cid) return;
+
+      if (conn && msg.type === "JOIN") {
+        const existingConn = clientConns.get(cid);
+        const isCollision = existingConn && existingConn !== conn && existingConn.open;
+        if (cid === myClientId || isCollision) {
+          cid = "c_dup_" + Math.random().toString(36).slice(2, 10);
+        }
+        if (String(msg.clientId || "") !== cid && conn.open) {
+          try { conn.send({ type: "ASSIGN_ID", clientId: cid }); } catch (_) {}
+        }
+        const prevConn = clientConns.get(cid);
+        if (prevConn && prevConn !== conn) {
+          peerToClient.delete(prevConn.peer);
+          try { prevConn.close(); } catch (_) {}
+        }
+        clientConns.set(cid, conn);
+        peerToClient.set(conn.peer, cid);
+      }
+
+      switch (msg.type) {
+        case "JOIN": {
+          const existing = hostState.players.find(p => p.id === cid);
+          const requestedName = String(msg.name || "").trim().slice(0, 18);
+          if (existing) {
+            existing.connected = true;
+            if (requestedName && hostState.phase === "lobby" && !existing.ready) {
+              existing.name = requestedName;
+            }
+          } else {
+            const redCount = hostState.players.filter(p => p.team === "red").length;
+            const blueCount = hostState.players.filter(p => p.team === "blue").length;
+            const fallbackName = `Giocatore ${hostState.players.length + 1}`;
+            const inGame = hostState.phase === "playing";
+            hostState.players.push({
+              id: cid,
+              name: requestedName || fallbackName,
+              team: redCount <= blueCount ? "red" : "blue",
+              isSpymaster: false,
+              ready: inGame,
+              connected: true
+            });
+            if (!inGame) cancelCountdown();
+          }
+          broadcastState();
+          break;
+        }
+
+        case "UPDATE_PLAYER": {
+          const p = hostState.players.find(pl => pl.id === cid);
+          if (!p || p.ready || hostState.phase !== "lobby") return;
+          if (typeof msg.name === "string") p.name = msg.name.slice(0, 18);
+          if (msg.team === "red" || msg.team === "blue") {
+            if (p.team !== msg.team) {
+              p.team = msg.team;
+              if (p.isSpymaster && hostState.players.some(o => o.id !== p.id && o.team === p.team && o.isSpymaster)) {
+                p.isSpymaster = false;
+              }
+            }
+          }
+          if (typeof msg.isSpymaster === "boolean") {
+            if (msg.isSpymaster) {
+              hostState.players.forEach(o => {
+                if (o.team === p.team && o.id !== p.id) o.isSpymaster = false;
+              });
+            }
+            p.isSpymaster = msg.isSpymaster;
+          }
+          broadcastState();
+          break;
+        }
+
+        case "TOGGLE_READY": {
+          const p = hostState.players.find(pl => pl.id === cid);
+          if (!p || hostState.phase !== "lobby") return;
+          if (!p.ready && msg.name) {
+            const clean = String(msg.name || "").trim().slice(0, 18);
+            if (clean) p.name = clean;
+          }
+          if (!p.ready && (!p.name || !p.name.trim())) return;
+          p.ready = !p.ready;
+          if (!p.ready) cancelCountdown();
+          checkReadyStatus();
+          broadcastState();
+          break;
+        }
+
+        case "SHUFFLE_TEAMS": {
+          if (hostState.phase !== "lobby") return;
+          cancelCountdown();
+          const shuffled = shuffle(hostState.players);
+          const half = Math.ceil(shuffled.length / 2);
+          shuffled.forEach((p, idx) => {
+            p.team = idx < half ? "red" : "blue";
+            p.isSpymaster = false;
+            p.ready = false;
+          });
+          broadcastState();
+          break;
+        }
+
+        case "UPDATE_SETTINGS": {
+          if (cid !== myClientId || hostState.phase !== "lobby") return;
+          const next = msg.settings || {};
+          hostState.settings = {
+            title: String(next.title || "Nome in Codice").trim().slice(0, 32) || "Nome in Codice",
+            grid: GRID_CONFIGS[next.grid] ? next.grid : "5x5",
+            assassins: Math.min(2, Math.max(0, parseInt(next.assassins, 10) || 0)),
+            startTeam: ["random", "red", "blue"].includes(next.startTeam) ? next.startTeam : "random",
+            timerDuration: Math.max(0, parseInt(next.timerDuration, 10) || 0),
+            minPlayers: Math.max(2, parseInt(next.minPlayers, 10) || 2),
+            countdownSec: Math.max(0, parseInt(next.countdownSec, 10) || 0),
+            photoMode: ["events", "win", "off"].includes(next.photoMode) ? next.photoMode : "events",
+            bonusGuess: Boolean(next.bonusGuess),
+            confirmTap: Boolean(next.confirmTap),
+            noRepeats: Boolean(next.noRepeats),
+            autoTimer: Boolean(next.autoTimer)
+          };
+          resetHostTimer(false);
+          checkReadyStatus();
+          broadcastState();
+          break;
+        }
+
+        case "REASSIGN_SPYMASTER": {
+          if (cid !== myClientId || hostState.phase !== "playing" || hostState.gameOver) return;
+          const team = hostState.currentTurn;
+          const teamMembers = hostState.players.filter(p => p.team === team);
+          const currentSpy = teamMembers.find(p => p.isSpymaster);
+          if (currentSpy && currentSpy.connected !== false) return;
+          const candidate = teamMembers.find(p => p.connected !== false && !p.isSpymaster);
+          if (!candidate) return;
+          teamMembers.forEach(m => m.isSpymaster = (m.id === candidate.id));
+          hostState.lastEventMsg = `👑 ${candidate.name} sostituisce il Capo Squadra disconnesso!`;
+          hostState.lastEventTone = "info";
+          hostState.eventSeq += 1;
+          broadcastState();
+          break;
+        }
+
+        case "SUBMIT_CLUE": {
+          const sender = hostState.players.find(p => p.id === cid);
+          if (!canPlayerGiveClue(sender, hostState)) return;
+
+          const rawWord = String(msg.word || "").trim().toUpperCase().slice(0, 24);
+          const rejectClue = (reason) => {
+            if (conn && conn.open) {
+              try { conn.send({ type: "CLUE_REJECTED", reason }); } catch (_) {}
+            } else if (cid === myClientId) {
+              showClueError(reason);
+            }
+          };
+
+          if (!rawWord) {
+            rejectClue("Scrivi una parola indizio prima di confermare.");
+            return;
+          }
+          if (/\s/.test(rawWord)) {
+            rejectClue("L'indizio ufficiale deve essere UNA sola parola (senza spazi).");
+            return;
+          }
+          const normClue = normalizeWord(rawWord);
+          const onBoardUnrevealed = hostState.cards.some(c => !c.revealed && normalizeWord(c.word) === normClue);
+          if (onBoardUnrevealed) {
+            rejectClue(`Non puoi usare "${rawWord}": è già presente sul tabellone!`);
+            return;
+          }
+
+          const rawNum = String(msg.numberRaw || "1").toUpperCase();
+          let unlimited = false;
+          let numberLabel = "1";
+          let guessesLeft = 1;
+
+          if (rawNum === "0") {
+            unlimited = true;
+            numberLabel = "0";
+            guessesLeft = 99;
+          } else if (rawNum === "INF") {
+            unlimited = true;
+            numberLabel = "∞";
+            guessesLeft = 99;
+          } else {
+            const num = parseInt(rawNum, 10);
+            if (isNaN(num) || num < 1 || num > 9) {
+              rejectClue("Numero indizio non valido.");
+              return;
+            }
+            unlimited = false;
+            numberLabel = String(num);
+            guessesLeft = hostState.settings.bonusGuess ? (num + 1) : num;
+          }
+
+          hostState.clue = {
+            word: rawWord,
+            numberRaw: rawNum,
+            numberLabel,
+            unlimited,
+            guessesLeft,
+            guessesMade: 0
+          };
+          hostState.clueHistory.push({
+            team: hostState.currentTurn,
+            word: rawWord,
+            numberLabel
+          });
+          hostState.turnPhase = "guess";
+          hostState.lastEventMsg = "";
+          hostState.lastEventTone = "clue";
+          hostState.eventSeq += 1;
+          resetHostTimer(hostState.settings.autoTimer);
+          broadcastState();
+          break;
+        }
+
+        case "REVEAL_CARD": {
+          const sender = hostState.players.find(p => p.id === cid);
+          if (!canPlayerGuess(sender, hostState)) return;
+          if (!hostState.clue || (!hostState.clue.unlimited && hostState.clue.guessesLeft <= 0)) return;
+
+          const card = hostState.cards[msg.index];
+          if (!card || card.revealed) return;
+
+          card.revealed = true;
+          hostState.clue.guessesMade += 1;
+          if (!hostState.clue.unlimited) {
+            hostState.clue.guessesLeft = Math.max(0, hostState.clue.guessesLeft - 1);
+          }
+
+          if (card.role === "assassin") {
+            hostState.gameOver = true;
+            hostState.winner = hostState.currentTurn === "red" ? "blue" : "red";
+            hostState.winReason = `Parola nera ("${card.word}") selezionata! 💀`;
+            hostState.lastEventMsg = hostState.winReason;
+            hostState.lastEventTone = "assassin";
+            stopHostTimer();
+            const winLabel = hostState.winner === "red" ? "Vince la Squadra Rossa!" : "Vince la Squadra Blu!";
+            pickPhotoForEvent("💀 ASSASSINO COLPITO!", winLabel, `"${card.word}" ha chiuso la partita!`, 4200);
+          } else {
+            const redLeft = hostState.cards.filter(c => c.role === "red" && !c.revealed).length;
+            const blueLeft = hostState.cards.filter(c => c.role === "blue" && !c.revealed).length;
+
+            if (redLeft === 0) {
+              hostState.gameOver = true;
+              hostState.winner = "red";
+              hostState.winReason = "Tutte le parole rosse trovate!";
+              hostState.lastEventMsg = hostState.winReason;
+              hostState.lastEventTone = "win";
+              stopHostTimer();
+              pickPhotoForEvent("🏆 VITTORIA ROSSI!", "La Squadra Rossa trionfa!", hostState.winReason, 4200);
+            } else if (blueLeft === 0) {
+              hostState.gameOver = true;
+              hostState.winner = "blue";
+              hostState.winReason = "Tutte le parole blu trovate!";
+              hostState.lastEventMsg = hostState.winReason;
+              hostState.lastEventTone = "win";
+              stopHostTimer();
+              pickPhotoForEvent("🏆 VITTORIA BLU!", "La Squadra Blu trionfa!", hostState.winReason, 4200);
+            } else if (card.role !== hostState.currentTurn) {
+              const isEnemy = card.role === "red" || card.role === "blue";
+              const tipo = isEnemy ? "una parola degli avversari" : "una parola neutrale";
+              hostState.lastEventTone = "wrong";
+              switchTurn(`Errore su "${card.word}" (${tipo}): turno passato!`);
+
+              if (hostState.settings.photoMode === "events") {
+                if (isEnemy) {
+                  pickPhotoForEvent("😬 REGALO AGLI AVVERSARI!", `Ops! "${card.word}" era avversaria`, "Cambio turno immediato!", 2900);
+                } else {
+                  hostState.neutralPhotoSkip += 1;
+                  if (hostState.neutralPhotoSkip % 2 === 1) {
+                    pickPhotoForEvent("😐 PAROLA NEUTRALE", `"${card.word}" non era di nessuno`, "Passa la mano!", 2600);
+                  }
+                }
+              }
+            } else if (!hostState.clue.unlimited && hostState.clue.guessesLeft <= 0) {
+              hostState.lastEventTone = "right";
+              switchTurn(`Trovata "${card.word}"! Tentativi terminati: tocca all'altra squadra.`);
+            } else {
+              hostState.lastEventTone = "right";
+              hostState.lastEventMsg = `✅ Trovata "${card.word}"!`;
+            }
+          }
+
+          hostState.eventSeq += 1;
+          broadcastState();
+          break;
+        }
+
+        case "PASS_TURN": {
+          const sender = hostState.players.find(p => p.id === cid);
+          if (!canPlayerGuess(sender, hostState)) return;
+          // Regola ufficiale: almeno 1 tentativo obbligatorio per turno
+          if (!hostState.clue || hostState.clue.guessesMade < 1) return;
+          hostState.lastEventTone = "info";
+          switchTurn("La squadra ha deciso di passare il turno.");
+          hostState.eventSeq += 1;
+          broadcastState();
+          break;
+        }
+
+        case "REVEAL_ALL": {
+          if (hostState.phase !== "playing" || !hostState.gameOver) return;
+          hostState.cards.forEach(c => c.revealed = true);
+          broadcastState();
+          break;
+        }
+
+        case "BACK_TO_LOBBY": {
+          if (cid !== myClientId) return;
+          stopHostTimer();
+          cancelCountdown();
+          hostState.phase = "lobby";
+          hostState.photoMoment = null;
+          hostState.players = hostState.players.filter(p => p.connected !== false);
+          hostState.players.forEach(p => p.ready = false);
+          broadcastState();
+          break;
+        }
+
+        case "TIMER_SET": {
+          if (cid !== myClientId) return;
+          hostState.settings.timerDuration = Math.max(0, parseInt(msg.seconds, 10) || 90);
+          resetHostTimer(false);
+          broadcastState();
+          break;
+        }
+
+        case "TIMER_TOGGLE": {
+          const sender = hostState.players.find(p => p.id === cid);
+          if (cid !== myClientId && (!sender || sender.team !== hostState.currentTurn)) return;
+          if (hostState.settings.timerDuration <= 0 || hostState.gameOver) return;
+          if (hostState.timerRunning) stopHostTimer();
+          else startHostTimer();
+          broadcastState();
+          break;
+        }
+
+        case "TIMER_RESET": {
+          if (cid !== myClientId) return;
+          resetHostTimer(false);
+          broadcastState();
+          break;
+        }
+      }
+    }
+
+    function switchTurn(eventMsg = "") {
+      hostState.currentTurn = hostState.currentTurn === "red" ? "blue" : "red";
+      hostState.turnPhase = "clue";
+      hostState.clue = null;
+      hostState.lastEventMsg = eventMsg;
+      resetHostTimer(false);
+    }
+
+    function startHostTimer() {
+      if (hostState.settings.timerDuration <= 0) return;
+      if (hostState.timeLeftMs <= 0) hostState.timeLeftMs = hostState.settings.timerDuration * 1000;
+      hostState.timerRunning = true;
+      hostState.timerEndMs = Date.now() + hostState.timeLeftMs;
+      if (hostTimerTimeout) clearTimeout(hostTimerTimeout);
+      hostTimerTimeout = setTimeout(checkHostTimerDeadline, hostState.timeLeftMs + 60);
+    }
+
+    function stopHostTimer() {
+      if (hostTimerTimeout) { clearTimeout(hostTimerTimeout); hostTimerTimeout = null; }
+      if (hostState.timerRunning && hostState.timerEndMs > 0) {
+        hostState.timeLeftMs = Math.max(0, hostState.timerEndMs - Date.now());
+      }
+      hostState.timerRunning = false;
+      hostState.timerEndMs = 0;
+    }
+
+    function resetHostTimer(autoStart = false) {
+      stopHostTimer();
+      hostState.timeLeftMs = hostState.settings.timerDuration * 1000;
+      if (autoStart && hostState.settings.timerDuration > 0) startHostTimer();
+    }
+
+    function cancelCountdown() {
+      if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
+      hostState.countdown = null;
+    }
+
+    function checkReadyStatus() {
+      if (hostState.phase !== "lobby") return;
+      const online = hostState.players.filter(p => p.connected !== false);
+      const minP = hostState.settings.minPlayers || 2;
+      const redCount = online.filter(p => p.team === "red").length;
+      const blueCount = online.filter(p => p.team === "blue").length;
+      const allReady = online.length >= minP && redCount >= 1 && blueCount >= 1 && online.every(p => p.ready);
+
+      if (allReady && !countdownInterval) {
+        if (hostState.settings.countdownSec === 0) {
+          startNewGameOnHost();
+          return;
+        }
+        hostState.countdown = hostState.settings.countdownSec;
+        countdownInterval = setInterval(() => {
+          hostState.countdown -= 1;
+          if (hostState.countdown <= 0) {
+            cancelCountdown();
+            startNewGameOnHost();
+          } else {
+            broadcastState();
+          }
+        }, 1000);
+      } else if (!allReady && countdownInterval) {
+        cancelCountdown();
+      }
+    }
+
+    function assignMandatorySpymasters() {
+      ["red", "blue"].forEach(team => {
+        const members = hostState.players.filter(p => p.team === team);
+        if (members.length === 0) return;
+        const chosen = members.filter(p => p.isSpymaster);
+        if (chosen.length === 0) {
+          const picked = members[Math.floor(Math.random() * members.length)];
+          picked.isSpymaster = true;
+        } else if (chosen.length > 1) {
+          const keep = chosen[Math.floor(Math.random() * chosen.length)];
+          members.forEach(m => m.isSpymaster = (m.id === keep.id));
+        }
+      });
+    }
+
+    function startNewGameOnHost() {
+      assignMandatorySpymasters();
+      const cfg = GRID_CONFIGS[hostState.settings.grid] || GRID_CONFIGS["5x5"];
+
+      let pool = allWords;
+      if (hostState.settings.noRepeats) {
+        const fresh = allWords.filter(w => !usedWords.has(w));
+        if (fresh.length >= cfg.total) pool = fresh;
+        else { usedWords.clear(); pool = allWords; }
+      }
+
+      const chosenWords = shuffle(pool).slice(0, cfg.total);
+      if (hostState.settings.noRepeats) chosenWords.forEach(w => usedWords.add(w));
+
+      let startingTeam = hostState.settings.startTeam;
+      if (startingTeam !== "red" && startingTeam !== "blue") {
+        startingTeam = Math.random() < 0.5 ? "red" : "blue";
+      }
+      const secondTeam = startingTeam === "red" ? "blue" : "red";
+      const assassinsCount = Math.min(2, Math.max(0, hostState.settings.assassins));
+      const neutralCount = cfg.total - cfg.first - cfg.second - assassinsCount;
+
+      const roles = shuffle([
+        ...Array(cfg.first).fill(startingTeam),
+        ...Array(cfg.second).fill(secondTeam),
+        ...Array(neutralCount).fill("neutral"),
+        ...Array(assassinsCount).fill("assassin")
+      ]);
+
+      hostState.matchId += 1;
+      hostState.cards = chosenWords.map((word, idx) => ({ word, role: roles[idx], revealed: false }));
+      hostState.currentTurn = startingTeam;
+      hostState.turnPhase = "clue";
+      hostState.clue = null;
+      hostState.clueHistory = [];
+      hostState.lastEventMsg = "";
+      hostState.lastEventTone = "info";
+      hostState.gameOver = false;
+      hostState.winner = null;
+      hostState.winReason = "";
+      hostState.photoMoment = null;
+      hostState.neutralPhotoSkip = 0;
+      hostState.phase = "playing";
+      resetHostTimer(false);
+      broadcastState();
+    }
+
+    /* ======= SINCRONIZZAZIONE E RENDERING UI ======= */
+    function enterLobbyView() {
+      document.getElementById("startScreen").classList.add("hidden");
+      document.getElementById("lobbyScreen").classList.remove("hidden");
+      document.getElementById("lobbyRoomCode").textContent = roomCode;
+      document.getElementById("gameRoomTag").textContent = `· Stanza ${roomCode}`;
+    }
+
+    function showStartView() {
+      document.getElementById("startScreen").classList.remove("hidden");
+      document.getElementById("lobbyScreen").classList.add("hidden");
+      document.getElementById("gameScreen").classList.add("hidden");
+    }
+
+    function showClueError(msg) {
+      const el = document.getElementById("clueErrorMsg");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function clearClueError() {
+      const el = document.getElementById("clueErrorMsg");
+      if (!el) return;
+      el.textContent = "";
+      el.classList.add("hidden");
+    }
+
+    function closePhotoModal() {
+      if (photoAutoCloseTimer) { clearTimeout(photoAutoCloseTimer); photoAutoCloseTimer = null; }
+      document.getElementById("photoModal").classList.add("hidden");
+    }
+
+    function showPhotoMoment(pm) {
+      if (!pm || !pm.photo) return;
+      const modal = document.getElementById("photoModal");
+      const img = document.getElementById("photoImg");
+      const blurBg = document.getElementById("photoBlurBg");
+      const bar = document.getElementById("photoProgressBar");
+      const encoded = encodeURI(pm.photo);
+
+      document.getElementById("photoBadge").textContent = pm.badge || "📸 Momento Laurea";
+      document.getElementById("photoTitle").textContent = pm.title || "";
+      document.getElementById("photoSubtitle").textContent = pm.subtitle || "";
+      blurBg.style.backgroundImage = `url("${encoded}")`;
+
+      img.onerror = () => closePhotoModal();
+      img.src = encoded;
+      modal.classList.remove("hidden");
+
+      const dur = pm.durationMs || 3000;
+      bar.style.transition = "none";
+      bar.style.transform = "scaleX(1)";
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          bar.style.transition = `transform ${dur}ms linear`;
+          bar.style.transform = "scaleX(0)";
+        });
+      });
+
+      if (photoAutoCloseTimer) clearTimeout(photoAutoCloseTimer);
+      photoAutoCloseTimer = setTimeout(closePhotoModal, dur);
+    }
+
+    function updateTimerDisplayOnly() {
+      const s = publicState;
+      if (!s || s.settings.timerDuration <= 0) return;
+      const remMs = s.timerRunning
+        ? Math.max(0, localTimerEndWallMs - Date.now())
+        : localTimeLeftMs;
+      const totalSec = Math.ceil(remMs / 1000);
+      const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+      const sec = String(totalSec % 60).padStart(2, "0");
+      const displayEl = document.getElementById("timerDisplay");
+      if (displayEl) {
+        displayEl.textContent = totalSec <= 0 ? "00:00" : `${m}:${sec}`;
+        displayEl.classList.toggle("warning", totalSec <= 10 && totalSec > 0);
+      }
+    }
+
+    function startUiTimerLoop() {
+      if (uiTimerInterval) clearInterval(uiTimerInterval);
+      uiTimerInterval = setInterval(updateTimerDisplayOnly, 250);
+    }
+
+    function applyPublicState(s) {
+      publicState = s;
+      localTimeLeftMs = s.timerRemainingMs || 0;
+      localTimerEndWallMs = s.timerRunning ? (Date.now() + localTimeLeftMs) : 0;
+
+      // Audio eventi una sola volta per eventSeq
+      if (s.eventSeq !== lastProcessedEventSeq) {
+        const hadPrev = lastProcessedEventSeq > 0;
+        lastProcessedEventSeq = s.eventSeq;
+        if (hadPrev) {
+          if (s.lastEventTone === "clue") SoundFX.clueGiven();
+          else if (s.lastEventTone === "right") SoundFX.cardRight();
+          else if (s.lastEventTone === "wrong") SoundFX.cardWrong();
+          else if (s.lastEventTone === "assassin") SoundFX.assassin();
+          else if (s.lastEventTone === "timeup") SoundFX.timeUp();
+          else if (s.lastEventTone === "win") SoundFX.victory();
+        }
+      }
+
+      // Preload foto successiva
+      if (s.nextPhoto && s.nextPhoto !== preloadedPhotoSrc) {
+        preloadedPhotoSrc = s.nextPhoto;
+        const preImg = new Image();
+        preImg.src = encodeURI(s.nextPhoto);
+      }
+
+      // Mostra foto divertente una sola volta per id
+      if (s.photoMoment && s.photoMoment.id !== lastShownPhotoId) {
+        lastShownPhotoId = s.photoMoment.id;
+        showPhotoMoment(s.photoMoment);
+      }
+
+      // Pulisci conferma carta pendente se il turno cambia o la carta viene rivelata
+      if (pendingCardIndex !== null) {
+        const c = s.cards[pendingCardIndex];
+        const me = s.players.find(p => p.id === myClientId);
+        if (!c || c.revealed || !canPlayerGuess(me, s)) {
+          pendingCardIndex = null;
+        }
+      }
+
+      renderAll();
+    }
+
+    function renderAll() {
+      if (!publicState) return;
+      const lobbyEl = document.getElementById("lobbyScreen");
+      const gameEl = document.getElementById("gameScreen");
+      const me = publicState.players.find(p => p.id === myClientId);
+
+      if (publicState.phase === "lobby") {
+        lobbyEl.classList.remove("hidden");
+        gameEl.classList.add("hidden");
+        renderedBoardKey = "";
+        pendingCardIndex = null;
+        renderLobby(me);
+      } else {
+        lobbyEl.classList.add("hidden");
+        gameEl.classList.remove("hidden");
+        renderGame(me);
+      }
+    }
+
+    function renderLobby(me) {
+      const s = publicState.settings;
+      document.getElementById("lobbyTitle").textContent = `🎓 ${s.title}`;
+      document.getElementById("lobbyRoomCode").textContent = roomCode || publicState.roomCode;
+
+      const startMap = { random: "Inizio casuale", red: "Iniziano i Rossi", blue: "Iniziano i Blu" };
+      const timerLabel = s.timerDuration > 0
+        ? `Timer ${Math.floor(s.timerDuration / 60)}:${String(s.timerDuration % 60).padStart(2, "0")}${s.autoTimer ? " (auto)" : ""}`
+        : "Senza timer";
+
+      document.getElementById("lobbySettingsChips").innerHTML = [
+        `Griglia ${s.grid}`,
+        `${s.assassins} ${s.assassins === 1 ? "Assassino" : "Assassini"}`,
+        startMap[s.startTeam] || "Inizio casuale",
+        timerLabel,
+        s.bonusGuess ? "Regola +1" : "Senza +1",
+        s.confirmTap ? "Conferma tocco" : "Tocco diretto"
+      ].map(t => `<span class="settings-chip">${escapeHtml(t)}</span>`).join("");
+
+      const nickInput = document.getElementById("nicknameInput");
+      const pickRedBtn = document.getElementById("pickRedBtn");
+      const pickBlueBtn = document.getElementById("pickBlueBtn");
+      const spyCheckbox = document.getElementById("spyCheckbox");
+      const readyBtn = document.getElementById("readyBtn");
+
+      if (me) {
+        if (document.activeElement !== nickInput && nickInput.value !== me.name) {
+          nickInput.value = me.name;
+        }
+        nickInput.disabled = me.ready;
+        pickRedBtn.disabled = me.ready;
+        pickBlueBtn.disabled = me.ready;
+        spyCheckbox.disabled = me.ready;
+        spyCheckbox.checked = me.isSpymaster;
+
+        pickRedBtn.className = "team-choice" + (me.team === "red" ? " selected-red" : "");
+        pickBlueBtn.className = "team-choice" + (me.team === "blue" ? " selected-blue" : "");
+
+        if (me.ready) {
+          readyBtn.textContent = "✓ Sei pronto — Clicca per modificare";
+          readyBtn.className = "ready-btn is-ready";
+        } else {
+          readyBtn.textContent = "Sono pronto";
+          readyBtn.className = "success ready-btn";
+        }
+      }
+
+      const redPlayers = publicState.players.filter(p => p.team === "red");
+      const bluePlayers = publicState.players.filter(p => p.team === "blue");
+
+      document.getElementById("playerCount").textContent = publicState.players.length;
+      document.getElementById("redCount").textContent = redPlayers.length;
+      document.getElementById("blueCount").textContent = bluePlayers.length;
+
+      const renderList = (listEl, players) => {
+        listEl.innerHTML = players.length === 0
+          ? `<span class="muted-note">Nessun giocatore</span>`
+          : players.map(p => {
+              const offline = p.connected === false;
+              const statusClass = offline ? "offline" : (p.ready ? "ready" : "waiting");
+              const statusText = offline ? "offline" : (p.ready ? "✓ Pronto" : "In attesa");
+              return `
+                <div class="player-row ${offline ? "offline" : ""}">
+                  <span>
+                    ${escapeHtml(p.name || "Senza nome")}
+                    ${p.id === myClientId ? " <em style='color:var(--accent)'>(Tu)</em>" : ""}
+                    ${p.isSpymaster ? " 👑" : ""}
+                  </span>
+                  <span class="player-status ${statusClass}">${statusText}</span>
+                </div>
+              `;
+            }).join("");
+      };
+
+      renderList(document.getElementById("redPlayersList"), redPlayers);
+      renderList(document.getElementById("bluePlayersList"), bluePlayers);
+
+      const readyCount = publicState.players.filter(p => p.ready).length;
+      document.getElementById("readyCounterText").textContent = `Pronti: ${readyCount} / ${publicState.players.length}`;
+
+      const minP = s.minPlayers || 2;
+      const hintEl = document.getElementById("startHint");
+      if (publicState.players.length < minP) {
+        hintEl.textContent = `Servono almeno ${minP} giocatori connessi per avviare.`;
+      } else if (redPlayers.length === 0 || bluePlayers.length === 0) {
+        hintEl.textContent = "Serve almeno 1 giocatore per squadra per iniziare.";
+      } else {
+        hintEl.textContent = `La partita parte appena tutti premono "Sono pronto".`;
+      }
+
+      const cdBanner = document.getElementById("countdownBanner");
+      if (publicState.countdown !== null) {
+        cdBanner.textContent = `Tutti pronti! La partita inizia tra ${publicState.countdown}...`;
+        cdBanner.classList.remove("hidden");
+      } else {
+        cdBanner.classList.add("hidden");
+      }
+    }
+
+    function renderGame(me) {
+      const s = publicState;
+      const cfg = GRID_CONFIGS[s.settings.grid] || GRID_CONFIGS["5x5"];
+      document.getElementById("gameTitleText").textContent = s.settings.title.toUpperCase();
+
+      const myRolePill = document.getElementById("myRolePill");
+      const iAmSpymaster = Boolean(me && me.isSpymaster);
+      const iCanGuess = canPlayerGuess(me, s);
+      const iCanGiveClue = canPlayerGiveClue(me, s);
+
+      if (me) {
+        const teamLabel = me.team === "red" ? "🔴 Rossi" : "🔵 Blu";
+        const roleLabel = me.isSpymaster ? "👑 Capo Squadra" : "🕵️ Agente";
+        myRolePill.textContent = `${teamLabel} · ${roleLabel}`;
+        myRolePill.className = `my-role-pill ${me.team}`;
+      }
+
+      // Mostra all'Host il tasto di emergenza solo se il Capo Squadra di turno è offline
+      const reassignBtn = document.getElementById("reassignSpyBtn");
+      const activeTeamMembers = s.players.filter(p => p.team === s.currentTurn);
+      const activeSpy = activeTeamMembers.find(p => p.isSpymaster);
+      const hasOnlineBackup = activeTeamMembers.some(p => !p.isSpymaster && p.connected !== false);
+      const spyMissing = isHost && !s.gameOver && (!activeSpy || activeSpy.connected === false) && hasOnlineBackup;
+      reassignBtn.classList.toggle("hidden", !spyMissing);
+
+      document.getElementById("redLeft").textContent = s.redLeft;
+      document.getElementById("blueLeft").textContent = s.blueLeft;
+
+      const turnTeamName = s.currentTurn === "red" ? "Rossi" : "Blu";
+      document.getElementById("turnDot").className = `turn-dot ${s.currentTurn}`;
+      document.getElementById("turnText").textContent = `Turno ${turnTeamName}`;
+
+      const cluePanel = document.getElementById("cluePanel");
+      const eventBanner = document.getElementById("clueEventBanner");
+      const clueInputArea = document.getElementById("clueInputArea");
+      const clueWaitArea = document.getElementById("clueWaitArea");
+      const clueActiveArea = document.getElementById("clueActiveArea");
+      const passTurnBtn = document.getElementById("passTurnBtn");
+
+      cluePanel.className = `clue-panel turn-${s.currentTurn}`;
+
+      if (s.lastEventMsg && !s.gameOver) {
+        eventBanner.textContent = s.lastEventMsg;
+        eventBanner.className = `event-pill ${s.lastEventTone === "wrong" ? "wrong" : (s.lastEventTone === "right" ? "right" : "")}`;
+      } else {
+        eventBanner.className = "event-pill hidden";
+      }
+
+      if (s.gameOver) {
+        cluePanel.classList.add("hidden");
+      } else {
+        cluePanel.classList.remove("hidden");
+
+        if (s.turnPhase === "clue") {
+          clueActiveArea.classList.add("hidden");
+          if (iCanGiveClue) {
+            clueInputArea.classList.remove("hidden");
+            clueWaitArea.classList.add("hidden");
+          } else {
+            clueInputArea.classList.add("hidden");
+            clueWaitArea.classList.remove("hidden");
+            const spyName = activeSpy ? activeSpy.name : `Capo ${turnTeamName}`;
+            clueWaitArea.textContent = `⏳ ${spyName} (Capo ${turnTeamName}) sta pensando all'indizio...`;
+          }
+        } else {
+          clueInputArea.classList.add("hidden");
+          clueWaitArea.classList.add("hidden");
+          clearClueError();
+          const wordInput = document.getElementById("clueWordInput");
+          if (wordInput && wordInput.value && document.activeElement !== wordInput) {
+            wordInput.value = "";
+          }
+          clueActiveArea.classList.remove("hidden");
+
+          document.getElementById("clueTeamLabel").textContent = `INDIZIO ${turnTeamName.toUpperCase()}:`;
+          document.getElementById("clueWordDisplay").textContent = s.clue ? s.clue.word : "---";
+          document.getElementById("clueNumberDisplay").textContent = s.clue ? s.clue.numberLabel : "0";
+
+          const guessesEl = document.getElementById("guessesLeftBadge");
+          if (s.clue && s.clue.unlimited) {
+            guessesEl.textContent = s.clue.guessesMade === 0 ? "Tentativi: ∞ (min 1)" : "Tentativi: ∞";
+          } else if (s.clue) {
+            const bonusNote = (s.settings.bonusGuess && s.clue.guessesMade === 0) ? " (incl. +1 bonus)" : "";
+            guessesEl.textContent = `Tentativi rimasti: ${s.clue.guessesLeft}${bonusNote}`;
+          }
+
+          const hint = document.getElementById("turnActionHint");
+          const canPass = Boolean(s.clue && s.clue.guessesMade >= 1);
+          if (iCanGuess) {
+            hint.textContent = canPass
+              ? "Tocca un'altra parola o termina il turno."
+              : "Fai almeno 1 tentativo sulla griglia prima di passare.";
+            passTurnBtn.classList.remove("hidden");
+            passTurnBtn.disabled = !canPass;
+          } else if (me && me.team === s.currentTurn && me.isSpymaster) {
+            hint.textContent = "👀 La tua squadra sta indovinando...";
+            passTurnBtn.classList.add("hidden");
+          } else {
+            hint.textContent = `🔒 È il turno dei ${turnTeamName}: attendi.`;
+            passTurnBtn.classList.add("hidden");
+          }
+        }
+      }
+
+      // Barra conferma carta (anti tap accidentale su smartphone)
+      const confirmBar = document.getElementById("cardConfirmBar");
+      if (pendingCardIndex !== null && iCanGuess && s.cards[pendingCardIndex] && !s.cards[pendingCardIndex].revealed) {
+        document.getElementById("confirmCardText").textContent = `Confermi «${s.cards[pendingCardIndex].word}»?`;
+        confirmBar.classList.remove("hidden");
+      } else {
+        confirmBar.classList.add("hidden");
+      }
+
+      // Griglia non distruttiva: ricostruisci i nodi SOLO quando inizia una nuova partita!
+      const boardEl = document.getElementById("board");
+      const boardKey = `${s.matchId}:${s.cards.length}:${cfg.cols}`;
+      boardEl.style.gridTemplateColumns = `repeat(${cfg.cols}, minmax(0, 1fr))`;
+      boardEl.setAttribute("data-cols", String(cfg.cols));
+      const classes = ["board"];
+      if (iAmSpymaster || s.gameOver) classes.push("spymaster");
+      if (!iCanGuess) classes.push("locked");
+      boardEl.className = classes.join(" ");
+
+      if (renderedBoardKey !== boardKey || boardEl.children.length !== s.cards.length) {
+        renderedBoardKey = boardKey;
+        boardEl.innerHTML = "";
+        s.cards.forEach((card, idx) => {
+          const div = document.createElement("div");
+          div.className = "card";
+          div.textContent = card.word;
+          div.addEventListener("click", () => handleCardTap(idx));
+          boardEl.appendChild(div);
+        });
+      }
+
+      // Aggiorna classi delle carte in place senza mai distruggere il DOM durante il tap
+      s.cards.forEach((card, idx) => {
+        const div = boardEl.children[idx];
+        if (!div) return;
+        const cardClasses = ["card"];
+        if (card.revealed && card.role) {
+          cardClasses.push("revealed", card.role);
+        } else if ((iAmSpymaster || s.gameOver) && card.role) {
+          cardClasses.push(card.role);
+        }
+        if (pendingCardIndex === idx && iCanGuess && !card.revealed) {
+          cardClasses.push("selected-pending");
+        }
+        const nextClass = cardClasses.join(" ");
+        if (div.className !== nextClass) div.className = nextClass;
+        if (div.textContent !== card.word) div.textContent = card.word;
+      });
+
+      // Cronologia indizi
+      const histPanel = document.getElementById("clueHistoryPanel");
+      const hist = s.clueHistory || [];
+      if (hist.length > 0) {
+        histPanel.classList.remove("hidden");
+        document.getElementById("clueHistoryCount").textContent = hist.length;
+        document.getElementById("clueHistoryList").innerHTML = hist.slice().reverse().map(h =>
+          `<span class="history-chip ${h.team}">${h.team === "red" ? "🔴" : "🔵"} ${escapeHtml(h.word)} · ${escapeHtml(h.numberLabel)}</span>`
+        ).join("");
+      } else {
+        histPanel.classList.add("hidden");
+      }
+
+      // Timer
+      const timerBox = document.getElementById("timerBox");
+      if (s.settings.timerDuration <= 0) {
+        timerBox.classList.add("hidden");
+      } else {
+        timerBox.classList.remove("hidden");
+        const canControlTimer = isHost || (me && me.team === s.currentTurn);
+        document.getElementById("timerSelect").value = String(s.settings.timerDuration);
+        document.getElementById("timerSelect").disabled = !isHost;
+        document.getElementById("timerResetBtn").disabled = !isHost;
+        document.getElementById("timerToggleBtn").disabled = !canControlTimer || s.gameOver;
+        document.getElementById("timerToggleBtn").textContent = s.timerRunning ? "Pausa" : "Avvia";
+        updateTimerDisplayOnly();
+      }
+
+      // Banner vittoria
+      const winBanner = document.getElementById("winBanner");
+      if (s.gameOver && s.winner) {
+        const label = s.winner === "red" ? "VINCE LA SQUADRA ROSSA! 🏆" : "VINCE LA SQUADRA BLU! 🏆";
+        winBanner.className = `banner show ${s.winner === "red" ? "win-red" : "win-blue"}`;
+        const hasUnrevealed = s.cards.some(c => !c.revealed);
+        winBanner.innerHTML = `
+          <span>${label} (${escapeHtml(s.winReason)})</span>
+          ${hasUnrevealed ? `<button type="button" id="revealAllBtn">Mostra tutte le carte</button>` : ""}
+        `;
+        const revealBtn = document.getElementById("revealAllBtn");
+        if (revealBtn) {
+          revealBtn.addEventListener("click", () => sendToHost({ type: "REVEAL_ALL" }));
+        }
+      } else {
+        winBanner.className = "banner";
+        winBanner.innerHTML = "";
+      }
+    }
+
+    function handleCardTap(idx) {
+      if (!publicState) return;
+      const me = publicState.players.find(p => p.id === myClientId);
+      const card = publicState.cards[idx];
+      if (!card || card.revealed || !canPlayerGuess(me, publicState)) return;
+
+      SoundFX.ensureCtx();
+
+      if (publicState.settings.confirmTap) {
+        if (pendingCardIndex === idx) {
+          pendingCardIndex = null;
+          renderGame(me);
+          sendToHost({ type: "REVEAL_CARD", index: idx });
+        } else {
+          pendingCardIndex = idx;
+          renderGame(me);
+        }
+      } else {
+        sendToHost({ type: "REVEAL_CARD", index: idx });
+      }
+    }
+
+    /* ======= EVENT LISTENERS ======= */
+    function leaveCurrentRoom(skipConfirm = false) {
+      if (!skipConfirm && isHost && !window.confirm("Se esci chiuderai la stanza per tutti. Continuare?")) {
+        return;
+      }
+      isIntentionalLeave = true;
+      if (!isHost && hostConn && hostConn.open) {
+        try { hostConn.send({ type: "LEAVE", clientId: myClientId }); } catch (_) {}
+      }
+      cleanupPeer();
+      releaseWakeLock();
+      try { sessionStorage.removeItem("cn_paola_hosting_room"); } catch (_) {}
+      roomCode = "";
+      publicState = null;
+      isHost = false;
+      closePhotoModal();
+
+      const url = new URL(window.location.href);
+      url.searchParams.delete("stanza");
+      window.history.replaceState({}, "", url);
+
+      const createBtn = document.getElementById("createRoomBtn");
+      const joinBtn = document.getElementById("joinRoomBtn");
+      if (createBtn) {
+        createBtn.disabled = false;
+        createBtn.textContent = "Crea Stanza con queste Impostazioni";
+      }
+      if (joinBtn) {
+        joinBtn.disabled = false;
+        joinBtn.textContent = "Entra";
+      }
+      document.getElementById("connectStatus").textContent = "";
+      document.getElementById("retryJoinBtn").classList.add("hidden");
+      hideBanner();
+      hideReconnectBar();
+      showStartView();
+    }
+
+    document.getElementById("muteBtn").addEventListener("click", () => {
+      SoundFX.muted = !SoundFX.muted;
+      try { localStorage.setItem("cn_paola_muted", String(SoundFX.muted)); } catch (_) {}
+      updateMuteUI();
+    });
+
+    document.getElementById("createRoomBtn").addEventListener("click", () => createRoom());
+
+    document.getElementById("joinRoomBtn").addEventListener("click", () => {
+      joinRoom(document.getElementById("joinCodeInput").value);
+    });
+
+    document.getElementById("joinCodeInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") joinRoom(e.target.value);
+    });
+
+    document.getElementById("retryJoinBtn").addEventListener("click", () => {
+      const code = document.getElementById("joinCodeInput").value || roomCode;
+      guestReconnectAttempt = 0;
+      joinRoom(code);
+    });
+
+    document.getElementById("reconnectBtn").addEventListener("click", () => {
+      const code = roomCode || document.getElementById("joinCodeInput").value;
+      if (!code) return;
+      guestReconnectAttempt = 0;
+      joinRoom(code, false);
+    });
+
+    document.getElementById("lobbyRoomCodeBtn").addEventListener("click", async () => {
+      if (!roomCode) return;
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(roomCode);
+        copied = true;
+      } catch (_) {
+        copied = fallbackCopyText(roomCode);
+      }
+      if (copied) {
+        const el = document.getElementById("lobbyRoomCode");
+        el.textContent = "COPIATO!";
+        setTimeout(() => { el.textContent = roomCode || "-----"; }, 1400);
+      }
+    });
+
+    document.getElementById("copyInviteBtn").addEventListener("click", async () => {
+      const cleanBase = window.location.origin + window.location.pathname;
+      const shareUrl = cleanBase + "?stanza=" + encodeURIComponent(roomCode);
+
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: (publicState && publicState.settings.title) || "Nome in Codice",
+            text: `Entra nella stanza ${roomCode} di Nome in Codice!`,
+            url: shareUrl
+          });
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      } catch (_) {
+        copied = fallbackCopyText(shareUrl);
+      }
+
+      if (copied) {
+        const btn = document.getElementById("copyInviteBtn");
+        btn.textContent = "Link Copiato!";
+        setTimeout(() => { btn.textContent = "Condividi Link"; }, 1600);
+      } else {
+        window.prompt("Copia questo link e invialo agli altri:", shareUrl);
+      }
+    });
+
+    document.getElementById("leaveRoomBtn").addEventListener("click", () => leaveCurrentRoom(false));
+    document.getElementById("leaveGameBtn").addEventListener("click", () => leaveCurrentRoom(false));
+
+    document.getElementById("nicknameInput").addEventListener("input", (e) => {
+      const val = e.target.value.slice(0, 18);
+      saveNickname(val);
+      sendToHost({ type: "UPDATE_PLAYER", name: val });
+    });
+
+    document.getElementById("nicknameInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") e.target.blur();
+    });
+
+    document.getElementById("pickRedBtn").addEventListener("click", () => sendToHost({ type: "UPDATE_PLAYER", team: "red" }));
+    document.getElementById("pickBlueBtn").addEventListener("click", () => sendToHost({ type: "UPDATE_PLAYER", team: "blue" }));
+    document.getElementById("spyCheckbox").addEventListener("change", (e) => sendToHost({ type: "UPDATE_PLAYER", isSpymaster: e.target.checked }));
+
+    document.getElementById("readyBtn").addEventListener("click", () => {
+      SoundFX.ensureCtx();
+      const nickEl = document.getElementById("nicknameInput");
+      const nick = nickEl.value.trim();
+      if (!nick) {
+        showBanner("Inserisci prima un nickname!", "error");
+        nickEl.focus();
+        return;
+      }
+      saveNickname(nick);
+      hideBanner();
+      sendToHost({ type: "TOGGLE_READY", name: nick });
+    });
+
+    document.getElementById("shuffleTeamsBtn").addEventListener("click", () => sendToHost({ type: "SHUFFLE_TEAMS" }));
+    document.getElementById("reassignSpyBtn").addEventListener("click", () => sendToHost({ type: "REASSIGN_SPYMASTER" }));
+
+    function submitClueAction() {
+      SoundFX.ensureCtx();
+      clearClueError();
+      const wordEl = document.getElementById("clueWordInput");
+      const numEl = document.getElementById("clueNumberSelect");
+      const word = wordEl.value.trim();
+      if (!word) {
+        showClueError("Scrivi una parola indizio prima di confermare!");
+        wordEl.focus();
+        return;
+      }
+      if (/\s/.test(word)) {
+        showClueError("L'indizio deve essere una sola parola (senza spazi).");
+        wordEl.focus();
+        return;
+      }
+      sendToHost({ type: "SUBMIT_CLUE", word, numberRaw: numEl.value });
+      numEl.value = "1";
+    }
+
+    document.getElementById("submitClueBtn").addEventListener("click", submitClueAction);
+    document.getElementById("clueWordInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.target.blur();
+        submitClueAction();
+      }
+    });
+
+    document.getElementById("passTurnBtn").addEventListener("click", () => {
+      pendingCardIndex = null;
+      sendToHost({ type: "PASS_TURN" });
+    });
+
+    document.getElementById("confirmCardBtn").addEventListener("click", () => {
+      if (pendingCardIndex === null) return;
+      const idx = pendingCardIndex;
+      pendingCardIndex = null;
+      if (publicState) {
+        renderGame(publicState.players.find(p => p.id === myClientId));
+      }
+      sendToHost({ type: "REVEAL_CARD", index: idx });
+    });
+
+    document.getElementById("cancelCardBtn").addEventListener("click", () => {
+      pendingCardIndex = null;
+      if (publicState) renderGame(publicState.players.find(p => p.id === myClientId));
+    });
+
+    document.getElementById("editSettingsBtn").addEventListener("click", () => {
+      if (!publicState) return;
+      const s = publicState.settings;
+      document.getElementById("mTitle").value = s.title;
+      document.getElementById("mGrid").value = s.grid;
+      document.getElementById("mAssassins").value = String(s.assassins);
+      document.getElementById("mStartTeam").value = s.startTeam;
+      document.getElementById("mTimer").value = String(s.timerDuration);
+      document.getElementById("mMinPlayers").value = String(s.minPlayers);
+      document.getElementById("mCountdown").value = String(s.countdownSec);
+      document.getElementById("mPhotoMode").value = s.photoMode || "events";
+      document.getElementById("mBonusGuess").checked = s.bonusGuess;
+      document.getElementById("mConfirmTap").checked = s.confirmTap;
+      document.getElementById("mNoRepeats").checked = s.noRepeats;
+      document.getElementById("mAutoTimer").checked = s.autoTimer;
+      document.getElementById("settingsModal").classList.remove("hidden");
+    });
+
+    document.getElementById("cancelModalBtn").addEventListener("click", () => {
+      document.getElementById("settingsModal").classList.add("hidden");
+    });
+
+    document.getElementById("settingsModal").addEventListener("click", (e) => {
+      if (e.target && e.target.id === "settingsModal") {
+        document.getElementById("settingsModal").classList.add("hidden");
+      }
+    });
+
+    document.getElementById("saveModalBtn").addEventListener("click", () => {
+      sendToHost({
+        type: "UPDATE_SETTINGS",
+        settings: {
+          title: document.getElementById("mTitle").value.trim() || "Nome in Codice",
+          grid: document.getElementById("mGrid").value,
+          assassins: parseInt(document.getElementById("mAssassins").value, 10),
+          startTeam: document.getElementById("mStartTeam").value,
+          timerDuration: parseInt(document.getElementById("mTimer").value, 10),
+          minPlayers: parseInt(document.getElementById("mMinPlayers").value, 10),
+          countdownSec: parseInt(document.getElementById("mCountdown").value, 10),
+          photoMode: document.getElementById("mPhotoMode").value,
+          bonusGuess: document.getElementById("mBonusGuess").checked,
+          confirmTap: document.getElementById("mConfirmTap").checked,
+          noRepeats: document.getElementById("mNoRepeats").checked,
+          autoTimer: document.getElementById("mAutoTimer").checked
+        }
+      });
+      document.getElementById("settingsModal").classList.add("hidden");
+    });
+
+    document.getElementById("backToLobbyBtn").addEventListener("click", () => {
+      if (window.confirm("Tornare alla lobby per iniziare una nuova partita?")) {
+        sendToHost({ type: "BACK_TO_LOBBY" });
+      }
+    });
+
+    document.getElementById("timerSelect").addEventListener("change", (e) => {
+      sendToHost({ type: "TIMER_SET", seconds: e.target.value });
+    });
+    document.getElementById("timerToggleBtn").addEventListener("click", () => sendToHost({ type: "TIMER_TOGGLE" }));
+    document.getElementById("timerResetBtn").addEventListener("click", () => sendToHost({ type: "TIMER_RESET" }));
+
+    document.getElementById("closePhotoBtn").addEventListener("click", closePhotoModal);
+    document.getElementById("photoModal").addEventListener("click", (e) => {
+      if (e.target && e.target.id === "photoModal") closePhotoModal();
+    });
+
+    /* ======= AVVIO ======= */
+    (function init() {
+      updateMuteUI();
+      startUiTimerLoop();
+
+      const unlockAudioOnce = () => {
+        SoundFX.unlock();
+        document.removeEventListener("touchstart", unlockAudioOnce);
+        document.removeEventListener("pointerdown", unlockAudioOnce);
+        document.removeEventListener("keydown", unlockAudioOnce);
+      };
+      document.addEventListener("touchstart", unlockAudioOnce, { passive: true });
+      document.addEventListener("pointerdown", unlockAudioOnce, { passive: true });
+      document.addEventListener("keydown", unlockAudioOnce, { passive: true });
+
+      const params = new URLSearchParams(window.location.search);
+      const urlRoom = extractRoomCode(params.get("stanza") || "");
+      if (urlRoom) {
+        document.getElementById("joinCodeInput").value = urlRoom;
+        joinRoom(urlRoom);
+      }
+    })();
+  </script>
+</body>
+</html>
