@@ -912,7 +912,7 @@
 <body>
   <div class="container">
     <div class="top-utility">
-      <span class="brand-pill">🎓 NOME IN CODICE</span>
+      <span class="brand-pill">🎓 NOME IN CODICE · v2</span>
       <button type="button" id="muteBtn" class="icon-btn">🔊 Audio ON</button>
     </div>
 
@@ -1390,7 +1390,7 @@
     };
 
     const PEER_PREFIX = "cn-paola-room-";
-    const RELAY_NS = "cn-paola-net-v1/";
+    const RELAY_NS = "cn-paola-net-v2/";
     const PEER_OPTIONS = {
       debug: 0,
       config: {
@@ -1402,12 +1402,22 @@
         ]
       }
     };
-    const WSS_BROKERS = [
-      "wss://broker.emqx.io:8084/mqtt",
-      "wss://test.mosquitto.org:8081",
-      "wss://broker.hivemq.com:8884/mqtt"
+    const RELAY_ENDPOINTS = [
+      { kind: "nostr", url: "wss://nos.lol" },
+      { kind: "nostr", url: "wss://relay.primal.net" },
+      { kind: "nostr", url: "wss://nostr.mom" },
+      { kind: "mqtt", url: "wss://public.cloud.shiftr.io/mqtt", user: "public", pass: "public" },
+      { kind: "mqtt", url: "wss://broker.emqx.io:8084/mqtt" },
+      { kind: "mqtt", url: "wss://broker.hivemq.com:8884/mqtt" }
     ];
-    const WSS_FALLBACK_DELAY_MS = 2200;
+    function getActiveRelayEndpoints() {
+      const f = window.__TEST_RELAY_FILTER__;
+      if (f === "nostr") return RELAY_ENDPOINTS.filter(e => e.kind === "nostr");
+      if (f === "shiftr") return RELAY_ENDPOINTS.filter(e => e.url.includes("shiftr.io"));
+      if (f === "port443") return RELAY_ENDPOINTS.filter(e => !e.url.includes(":8084") && !e.url.includes(":8884"));
+      return RELAY_ENDPOINTS;
+    }
+    const WSS_FALLBACK_DELAY_MS = 600;
     const JOIN_ATTEMPT_TIMEOUT_MS = 15000;
     const MAX_JOIN_RETRIES = 3;
 
@@ -1622,9 +1632,328 @@
       }
     }
 
-    /* ======= BRIDGE RELAY WSS (MQTT OVER WSS MULTI-BROKER) ======= */
+    /* ======= BRIDGE RELAY MULTI-PROTOCOLLO PORTA 443 (NOSTR NIP-01 + MQTT OVER WSS) ======= */
     const utf8Encoder = new TextEncoder();
     const utf8Decoder = new TextDecoder();
+
+    // SHA-256 sincrono (FIPS 180-4) per firme Schnorr BIP-340 Nostr senza dipendenze esterne
+    const SHA256_K = new Uint32Array([
+      0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+    ]);
+
+    function sha256Bytes(data) {
+      const len = data.length;
+      const bitLen = len * 8;
+      const paddedLen = Math.ceil((len + 9) / 64) * 64;
+      const buf = new Uint8Array(paddedLen);
+      buf.set(data);
+      buf[len] = 0x80;
+      const dv = new DataView(buf.buffer);
+      dv.setUint32(paddedLen - 8, Math.floor(bitLen / 4294967296), false);
+      dv.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+      let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+      let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+      const w = new Uint32Array(64);
+      const rotr = (v, n) => ((v >>> n) | (v << (32 - n))) >>> 0;
+
+      for (let off = 0; off < paddedLen; off += 64) {
+        for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
+        for (let i = 16; i < 64; i++) {
+          const s0 = (rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3)) >>> 0;
+          const s1 = (rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10)) >>> 0;
+          w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+        }
+        let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+        for (let i = 0; i < 64; i++) {
+          const S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+          const ch = ((e & f) ^ ((~e >>> 0) & g)) >>> 0;
+          const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+          const S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+          const maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+          const temp2 = (S0 + maj) >>> 0;
+          h = g; g = f; f = e; e = (d + temp1) >>> 0;
+          d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+        }
+        h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+        h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+      }
+
+      const out = new Uint8Array(32);
+      const outDv = new DataView(out.buffer);
+      [h0, h1, h2, h3, h4, h5, h6, h7].forEach((val, i) => outDv.setUint32(i * 4, val, false));
+      return out;
+    }
+
+    function bytesToHex(u8) {
+      let s = "";
+      for (let i = 0; i < u8.length; i++) s += u8[i].toString(16).padStart(2, "0");
+      return s;
+    }
+
+    function concatBytes(parts) {
+      let total = 0;
+      for (const p of parts) total += p.length;
+      const out = new Uint8Array(total);
+      let pos = 0;
+      for (const p of parts) { out.set(p, pos); pos += p.length; }
+      return out;
+    }
+
+    let nostrSessionSigner = null;
+    function getNostrSigner() {
+      if (nostrSessionSigner) return nostrSessionSigner;
+      if (typeof BigInt === "undefined") return null;
+
+      const P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2Fn;
+      const N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141n;
+      const GX = 0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n;
+      const GY = 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n;
+
+      const mod = (a, m) => {
+        const r = a % m;
+        return r >= 0n ? r : r + m;
+      };
+      const modPow = (base, exp, m) => {
+        let res = 1n;
+        let b = mod(base, m);
+        let e = exp;
+        while (e > 0n) {
+          if (e & 1n) res = mod(res * b, m);
+          b = mod(b * b, m);
+          e >>= 1n;
+        }
+        return res;
+      };
+      const ptAdd = (p1, p2) => {
+        if (!p1) return p2;
+        if (!p2) return p1;
+        const [x1, y1] = p1, [x2, y2] = p2;
+        if (x1 === x2) {
+          if (y1 !== y2 || y1 === 0n) return null;
+          const lam = mod(3n * x1 * x1 * modPow(mod(2n * y1, P), P - 2n, P), P);
+          const x3 = mod(lam * lam - 2n * x1, P);
+          return [x3, mod(lam * (x1 - x3) - y1, P)];
+        }
+        const lam = mod((y2 - y1) * modPow(mod(x2 - x1, P), P - 2n, P), P);
+        const x3 = mod(lam * lam - x1 - x2, P);
+        return [x3, mod(lam * (x1 - x3) - y1, P)];
+      };
+      const ptMul = (k) => {
+        let r = null;
+        let a = [GX, GY];
+        let kk = k;
+        while (kk > 0n) {
+          if (kk & 1n) r = ptAdd(r, a);
+          a = ptAdd(a, a);
+          kk >>= 1n;
+        }
+        return r;
+      };
+      const randBytes32 = () => {
+        const u = new Uint8Array(32);
+        if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(u);
+        else for (let i = 0; i < 32; i++) u[i] = Math.floor(Math.random() * 256);
+        return u;
+      };
+      const bytesToBigInt = (u8) => BigInt("0x" + bytesToHex(u8));
+      const bigIntToBytes = (n) => {
+        const hex = n.toString(16).padStart(64, "0");
+        const out = new Uint8Array(32);
+        for (let i = 0; i < 32; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+        return out;
+      };
+      const taggedHash = (tag, msgBytes) => {
+        const th = sha256Bytes(utf8Encoder.encode(tag));
+        return sha256Bytes(concatBytes([th, th, msgBytes]));
+      };
+
+      const sk = mod(bytesToBigInt(randBytes32()), N - 1n) + 1n;
+      const [px, py] = ptMul(sk);
+      const d = (py % 2n === 0n) ? sk : (N - sk);
+      const dBytes = bigIntToBytes(d);
+      const pubBytes = bigIntToBytes(px);
+      const pubHex = bytesToHex(pubBytes);
+
+      nostrSessionSigner = {
+        signEvent(kind, tags, contentStr) {
+          const createdAt = Math.floor(Date.now() / 1000);
+          const ser = JSON.stringify([0, pubHex, createdAt, kind, tags, contentStr]);
+          const idBytes = sha256Bytes(utf8Encoder.encode(ser));
+          let rxBytes, sBig;
+          for (let attempt = 0; attempt < 5; attempt++) {
+            const aux = randBytes32();
+            const tBig = d ^ bytesToBigInt(taggedHash("BIP0340/aux", aux));
+            const k0 = mod(bytesToBigInt(taggedHash("BIP0340/nonce", concatBytes([bigIntToBytes(tBig), pubBytes, idBytes]))), N);
+            if (k0 === 0n) continue;
+            const [rx, ry] = ptMul(k0);
+            const k = (ry % 2n === 0n) ? k0 : (N - k0);
+            rxBytes = bigIntToBytes(rx);
+            const e = mod(bytesToBigInt(taggedHash("BIP0340/challenge", concatBytes([rxBytes, pubBytes, idBytes]))), N);
+            sBig = mod(k + e * d, N);
+            break;
+          }
+          return {
+            id: bytesToHex(idBytes),
+            pubkey: pubHex,
+            created_at: createdAt,
+            kind,
+            tags,
+            content: contentStr,
+            sig: bytesToHex(rxBytes) + bytesToHex(bigIntToBytes(sBig))
+          };
+        }
+      };
+      return nostrSessionSigner;
+    }
+
+    function createNostrBridge(topics, onMessage, onReady, relayUrl) {
+      let ws = null;
+      let destroyed = false;
+      let subReady = false;
+      let connectTimer = null;
+      let pingTimer = null;
+      let retryTimer = null;
+      const subId = "cn_" + Math.random().toString(36).slice(2, 9);
+      const seenEventIds = new Set();
+
+      function clearBridgeTimers() {
+        if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+        if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+      }
+
+      function scheduleRetry() {
+        if (destroyed) return;
+        subReady = false;
+        clearBridgeTimers();
+        if (ws) {
+          try { ws.onclose = null; ws.onerror = null; ws.onmessage = null; ws.close(); } catch (_) {}
+          ws = null;
+        }
+        retryTimer = setTimeout(connectNow, 1200);
+      }
+
+      function connectNow() {
+        if (destroyed || typeof WebSocket === "undefined") return;
+        let signer = null;
+        try { signer = getNostrSigner(); } catch (_) {}
+        if (!signer) return;
+
+        clearBridgeTimers();
+        subReady = false;
+        let sock;
+        try {
+          sock = new WebSocket(relayUrl);
+        } catch (_) {
+          scheduleRetry();
+          return;
+        }
+        ws = sock;
+
+        connectTimer = setTimeout(() => {
+          if (ws === sock && !subReady) scheduleRetry();
+        }, 6500);
+
+        sock.onopen = () => {
+          if (ws !== sock || destroyed) return;
+          if (topics.length > 0) {
+            const since = Math.floor(Date.now() / 1000) - 20;
+            try {
+              sock.send(JSON.stringify(["REQ", subId, { kinds: [25333], "#t": topics, since }]));
+            } catch (_) {
+              scheduleRetry();
+            }
+          } else {
+            if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+            subReady = true;
+            if (onReady) onReady();
+          }
+          if (pingTimer) clearInterval(pingTimer);
+          pingTimer = setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              try { ws.send(JSON.stringify(["REQ", "p_" + subId, { kinds: [25333], limit: 0 }])); } catch (_) {}
+            }
+          }, 25000);
+        };
+
+        sock.onmessage = (ev) => {
+          if (ws !== sock || destroyed || typeof ev.data !== "string") return;
+          let arr;
+          try { arr = JSON.parse(ev.data); } catch (_) { return; }
+          if (!Array.isArray(arr)) return;
+          if (arr[0] === "EOSE" && arr[1] === subId) {
+            if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+            if (!subReady) {
+              subReady = true;
+              if (onReady) onReady();
+            }
+          } else if (arr[0] === "EVENT" && arr[1] === subId && arr[2]) {
+            const note = arr[2];
+            if (note.id) {
+              if (seenEventIds.has(note.id)) return;
+              seenEventIds.add(note.id);
+              if (seenEventIds.size > 200) {
+                const oldest = seenEventIds.values().next().value;
+                seenEventIds.delete(oldest);
+              }
+            }
+            const tTag = Array.isArray(note.tags) ? note.tags.find(t => Array.isArray(t) && t[0] === "t") : null;
+            const topic = tTag ? String(tTag[1] || "") : "";
+            try {
+              const parsed = JSON.parse(note.content);
+              onMessage(topic, parsed);
+            } catch (_) {}
+          }
+        };
+
+        sock.onerror = () => {};
+        sock.onclose = () => {
+          if (ws !== sock || destroyed) return;
+          scheduleRetry();
+        };
+      }
+
+      connectNow();
+
+      return {
+        get connected() {
+          return subReady && Boolean(ws && ws.readyState === WebSocket.OPEN);
+        },
+        publish(topic, obj) {
+          if (!this.connected) return false;
+          try {
+            const signer = getNostrSigner();
+            if (!signer) return false;
+            const ev = signer.signEvent(25333, [["t", topic]], JSON.stringify(obj));
+            ws.send(JSON.stringify(["EVENT", ev]));
+            return true;
+          } catch (_) {
+            return false;
+          }
+        },
+        destroy() {
+          destroyed = true;
+          subReady = false;
+          clearBridgeTimers();
+          if (ws) {
+            try {
+              if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(["CLOSE", subId]));
+              ws.onclose = null;
+              ws.close();
+            } catch (_) {}
+            ws = null;
+          }
+        }
+      };
+    }
 
     function mqttEncodeLength(len) {
       const out = [];
@@ -1647,15 +1976,22 @@
       return out;
     }
 
-    function mqttBuildConnect(clientId) {
-      const vh = new Uint8Array([0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x2d]);
-      const cid = mqttEncodeString(clientId);
-      const rem = mqttEncodeLength(vh.length + cid.length);
-      const pkt = new Uint8Array(1 + rem.length + vh.length + cid.length);
+    function mqttBuildConnect(clientId, user, pass) {
+      const hasAuth = Boolean(user && pass);
+      const flags = hasAuth ? 0xc2 : 0x02;
+      // Keep-Alive = 300s (0x01, 0x2c) per resistere allo throttling delle schede in background
+      const vh = new Uint8Array([0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, flags, 0x01, 0x2c]);
+      const parts = [vh, mqttEncodeString(clientId)];
+      if (hasAuth) {
+        parts.push(mqttEncodeString(user));
+        parts.push(mqttEncodeString(pass));
+      }
+      const payload = concatBytes(parts);
+      const rem = mqttEncodeLength(payload.length);
+      const pkt = new Uint8Array(1 + rem.length + payload.length);
       pkt[0] = 0x10;
       pkt.set(rem, 1);
-      pkt.set(vh, 1 + rem.length);
-      pkt.set(cid, 1 + rem.length + vh.length);
+      pkt.set(payload, 1 + rem.length);
       return pkt;
     }
 
@@ -1692,12 +2028,12 @@
       return pkt;
     }
 
-    function createMqttBridge(topics, onMessage, onReady, pinnedBrokerUrl) {
+    function createMqttBridge(topics, onMessage, onReady, endpointOrUrl) {
+      const endpoint = typeof endpointOrUrl === "string" ? { url: endpointOrUrl } : (endpointOrUrl || {});
       let ws = null;
       let destroyed = false;
-      let connected = false;
-      let brokerIdx = 0;
-      let failCountOnCurrent = 0;
+      let wsAuthenticated = false;
+      let subReady = false;
       let connectTimer = null;
       let pingTimer = null;
       let retryTimer = null;
@@ -1710,22 +2046,16 @@
         if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
       }
 
-      function scheduleBrokerRetry(advanceBroker) {
+      function scheduleBrokerRetry() {
         if (destroyed) return;
-        connected = false;
+        wsAuthenticated = false;
+        subReady = false;
         clearBridgeTimers();
         if (ws) {
           try { ws.onclose = null; ws.onerror = null; ws.onmessage = null; ws.close(); } catch (_) {}
           ws = null;
         }
-        if (!pinnedBrokerUrl && advanceBroker) {
-          failCountOnCurrent += 1;
-          if (failCountOnCurrent >= 2) {
-            failCountOnCurrent = 0;
-            brokerIdx = (brokerIdx + 1) % WSS_BROKERS.length;
-          }
-        }
-        retryTimer = setTimeout(connectNow, 800);
+        retryTimer = setTimeout(connectNow, 1000);
       }
 
       function handleChunk(chunk) {
@@ -1757,24 +2087,34 @@
 
           const pktType = pkt[0] >> 4;
           if (pktType === 2) {
+            // CONNACK
+            if (pkt.length >= 4 && pkt[3] !== 0) {
+              scheduleBrokerRetry();
+              return;
+            }
             if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
-            connected = true;
-            failCountOnCurrent = 0;
+            wsAuthenticated = true;
             if (pingTimer) clearInterval(pingTimer);
             pingTimer = setInterval(() => {
               if (ws && ws.readyState === WebSocket.OPEN) {
                 try { ws.send(new Uint8Array([0xc0, 0x00])); } catch (_) {}
               }
-            }, 18000);
+            }, 25000);
             if (topics.length > 0) {
               for (const t of topics) {
                 try { ws.send(mqttBuildSubscribe(nextPktId++, t)); } catch (_) {}
               }
-            } else if (onReady) {
-              onReady();
+            } else {
+              subReady = true;
+              if (onReady) onReady();
             }
           } else if (pktType === 9) {
             // SUBACK: ora il broker inoltra i messaggi su questo topic
+            if (pkt.length >= 5 && pkt[pkt.length - 1] === 0x80) {
+              scheduleBrokerRetry();
+              return;
+            }
+            subReady = true;
             if (onReady) onReady();
           } else if (pktType === 3) {
             const qos = (pkt[0] >> 1) & 0x03;
@@ -1797,28 +2137,29 @@
       }
 
       function connectNow() {
-        if (destroyed || typeof WebSocket === "undefined") return;
+        if (destroyed || typeof WebSocket === "undefined" || !endpoint.url) return;
         clearBridgeTimers();
         rxBuf = new Uint8Array(0);
-        const url = pinnedBrokerUrl || WSS_BROKERS[brokerIdx];
+        wsAuthenticated = false;
+        subReady = false;
         let sock;
         try {
-          sock = new WebSocket(url, "mqtt");
+          sock = new WebSocket(endpoint.url, "mqtt");
           sock.binaryType = "arraybuffer";
         } catch (_) {
-          scheduleBrokerRetry(true);
+          scheduleBrokerRetry();
           return;
         }
         ws = sock;
 
         connectTimer = setTimeout(() => {
-          if (ws === sock && !connected) scheduleBrokerRetry(true);
+          if (ws === sock && !subReady) scheduleBrokerRetry();
         }, 6500);
 
         sock.onopen = () => {
           if (ws !== sock || destroyed) return;
           const mqttCid = "cn_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-          try { sock.send(mqttBuildConnect(mqttCid)); } catch (_) {}
+          try { sock.send(mqttBuildConnect(mqttCid, endpoint.user, endpoint.pass)); } catch (_) {}
         };
 
         sock.onmessage = (ev) => {
@@ -1829,7 +2170,7 @@
         sock.onerror = () => {};
         sock.onclose = () => {
           if (ws !== sock || destroyed) return;
-          scheduleBrokerRetry(true);
+          scheduleBrokerRetry();
         };
       }
 
@@ -1837,7 +2178,7 @@
 
       return {
         get connected() {
-          return connected && Boolean(ws && ws.readyState === WebSocket.OPEN);
+          return subReady && Boolean(ws && ws.readyState === WebSocket.OPEN);
         },
         publish(topic, obj) {
           if (!this.connected) return false;
@@ -1850,7 +2191,8 @@
         },
         destroy() {
           destroyed = true;
-          connected = false;
+          wsAuthenticated = false;
+          subReady = false;
           clearBridgeTimers();
           if (ws) {
             try {
@@ -1864,6 +2206,13 @@
       };
     }
 
+    function createRelayBridge(endpoint, topics, onMessage, onReady) {
+      if (endpoint.kind === "nostr") {
+        return createNostrBridge(topics, onMessage, onReady, endpoint.url);
+      }
+      return createMqttBridge(topics, onMessage, onReady, endpoint);
+    }
+
     /* ======= STATO RETE & GIOCO ======= */
     let peer = null;
     let isHost = false;
@@ -1873,6 +2222,7 @@
     let wssFallbackTimer = null;
     let joinAttemptStartedMs = 0;
     let wssMsgSeq = 0;
+    let hostRelaySeq = 0;
     const myRelaySessionId = "rs_" + Math.random().toString(36).slice(2, 10);
     const wssGuestConns = new Map();
     const clientConns = new Map(); // clientId -> conn (PeerJS o virtuale WSS)
@@ -2054,7 +2404,8 @@
     function updateHostRoleBadge() {
       const badge = document.getElementById("roleBadge");
       if (isHost && badge) {
-        badge.textContent = "Sei l'Host — relay " + (hostRelay && hostRelay.connected ? "✅ attivo" : "⏳ connessione...");
+        const liveCount = hostRelay ? hostRelay.liveCount : 0;
+        badge.textContent = "Sei l'Host — relay " + (liveCount > 0 ? "✅ attivo (" + liveCount + " canali)" : "⏳ connessione...");
       }
     }
 
@@ -2170,9 +2521,9 @@
       const activeCode = roomCode;
       const hostTopic = RELAY_NS + activeCode + "/host";
 
-      const bridges = WSS_BROKERS.map((brokerUrl) => {
-        let thisBridge = null;
-        thisBridge = createMqttBridge(
+      const bridges = getActiveRelayEndpoints().map((endpoint) => {
+        return createRelayBridge(
+          endpoint,
           [hostTopic],
           (_topic, packet) => {
             if (!isHost || roomCode !== activeCode || !packet || typeof packet !== "object") return;
@@ -2186,13 +2537,15 @@
                 peer: "wss_" + from,
                 isWss: true,
                 open: true,
-                bridge: thisBridge,
                 lastSeenMs: Date.now(),
                 seenMids: new Set(),
                 send(payload) {
                   if (!this.open) return;
-                  const targetBridge = (this.bridge && this.bridge.connected) ? this.bridge : bridges.find(b => b.connected);
-                  if (targetBridge) targetBridge.publish(RELAY_NS + activeCode + "/p/" + from, payload);
+                  const wrapped = { sid: ++hostRelaySeq, msg: payload };
+                  const guestTopic = RELAY_NS + activeCode + "/p/" + from;
+                  for (const b of bridges) {
+                    if (b.connected) b.publish(guestTopic, wrapped);
+                  }
                 },
                 close() {
                   this.open = false;
@@ -2200,20 +2553,22 @@
                 }
               };
               wssGuestConns.set(from, vConn);
-            } else {
-              vConn.open = true;
-              vConn.bridge = thisBridge;
-              vConn.lastSeenMs = Date.now();
             }
 
             if (packet.mid != null) {
-              if (vConn.seenMids.has(packet.mid)) return;
+              if (vConn.seenMids.has(packet.mid)) {
+                vConn.lastSeenMs = Date.now();
+                return;
+              }
               vConn.seenMids.add(packet.mid);
-              if (vConn.seenMids.size > 100) {
+              if (vConn.seenMids.size > 120) {
                 const oldest = vConn.seenMids.values().next().value;
                 vConn.seenMids.delete(oldest);
               }
             }
+
+            vConn.open = true;
+            vConn.lastSeenMs = Date.now();
 
             if (msg.type === "LEAVE") {
               vConn.close();
@@ -2238,14 +2593,13 @@
                 broadcastState();
               }
             }
-          },
-          brokerUrl
+          }
         );
-        return thisBridge;
       });
 
       hostRelay = {
         get connected() { return bridges.some(b => b.connected); },
+        get liveCount() { return bridges.filter(b => b.connected).length; },
         destroy() { bridges.forEach(b => { try { b.destroy(); } catch (_) {} }); }
       };
     }
@@ -2474,6 +2828,8 @@
       retryBtn.classList.add("hidden");
 
       let wssConnCandidate = null;
+      let webrtcCandidate = null;
+      const seenHostSids = new Set();
 
       function sendJoinVia(targetConn) {
         if (!targetConn || !targetConn.open) return;
@@ -2521,6 +2877,10 @@
             hostConn = sourceConn;
 
             if (sourceConn.isWss) {
+              if (webrtcCandidate) {
+                try { webrtcCandidate.close(); } catch (_) {}
+                webrtcCandidate = null;
+              }
               if (peer) {
                 const stalePeer = peer;
                 peer = null;
@@ -2557,9 +2917,7 @@
         if (isHost || isIntentionalLeave || receivedFirstState || roomCode !== code || guestRelay) return;
         const activeCode = code;
         const myTopic = RELAY_NS + activeCode + "/p/" + myRelaySessionId;
-        statusEl.textContent = "Relay: connessione tra reti diverse...";
-
-        let activeBridge = null;
+        statusEl.textContent = "Relay: connessione tra reti diverse (porta 443)...";
 
         const onBrokerReady = () => {
           if (isHost || isIntentionalLeave || receivedFirstState || roomCode !== activeCode) return;
@@ -2571,11 +2929,9 @@
               send(payload) {
                 if (!this.open || !guestRelay) return;
                 const mid = ++wssMsgSeq;
-                const broadcastToAll = !activeBridge || !activeBridge.connected || (payload && payload.type === "JOIN");
                 guestRelay.publish(
                   RELAY_NS + activeCode + "/host",
-                  { from: myRelaySessionId, mid, msg: payload },
-                  broadcastToAll
+                  { from: myRelaySessionId, mid, msg: payload }
                 );
               },
               close() {
@@ -2583,30 +2939,35 @@
                 if (guestRelay) { try { guestRelay.destroy(); } catch (_) {} guestRelay = null; }
               }
             };
-            if (!hostConn) hostConn = wssConnCandidate;
           }
           sendJoinVia(wssConnCandidate);
         };
 
-        const guestBridges = WSS_BROKERS.map((url) => {
-          let thisBridge = null;
-          thisBridge = createMqttBridge(
+        const guestBridges = getActiveRelayEndpoints().map((endpoint) => {
+          return createRelayBridge(
+            endpoint,
             [myTopic],
             (_topic, payload) => {
               if (isHost || isIntentionalLeave || roomCode !== activeCode || !wssConnCandidate) return;
-              activeBridge = thisBridge;
-              handleIncomingGuestPacket(wssConnCandidate, payload);
+              if (payload && typeof payload === "object" && payload.sid != null && payload.msg) {
+                if (seenHostSids.has(payload.sid)) return;
+                seenHostSids.add(payload.sid);
+                if (seenHostSids.size > 150) {
+                  const oldest = seenHostSids.values().next().value;
+                  seenHostSids.delete(oldest);
+                }
+                handleIncomingGuestPacket(wssConnCandidate, payload.msg);
+              } else {
+                handleIncomingGuestPacket(wssConnCandidate, payload);
+              }
             },
-            onBrokerReady,
-            url
+            onBrokerReady
           );
-          return thisBridge;
         });
 
         guestRelay = {
           get connected() { return guestBridges.some(b => b.connected); },
-          publish(topic, obj, toAll) {
-            if (!toAll && activeBridge && activeBridge.connected) return activeBridge.publish(topic, obj);
+          publish(topic, obj) {
             const live = guestBridges.filter(b => b.connected);
             if (!live.length) return false;
             live.forEach(b => b.publish(topic, obj));
@@ -2622,9 +2983,9 @@
           joinRetryInterval = null;
           return;
         }
-        if (hostConn && hostConn.open && hostConn !== wssConnCandidate) sendJoinVia(hostConn);
+        if (webrtcCandidate && webrtcCandidate.open) sendJoinVia(webrtcCandidate);
         if (wssConnCandidate && wssConnCandidate.open) sendJoinVia(wssConnCandidate);
-      }, 1400);
+      }, 1300);
 
       joinTimeoutTimer = setTimeout(() => {
         joinTimeoutTimer = null;
@@ -2656,17 +3017,19 @@
       myPeer.on("open", () => {
         if (peer !== myPeer || receivedFirstState) return;
         const conn = myPeer.connect(PEER_PREFIX + roomCode, { reliable: true });
-        if (!hostConn) hostConn = conn;
+        webrtcCandidate = conn;
 
         setTimeout(() => {
           try {
             const pc = conn.peerConnection;
             if (pc) {
-              pc.addEventListener("iceconnectionstatechange", () => {
-                if (!receivedFirstState && (pc.iceConnectionState === "failed" || pc.iceConnectionState === "disconnected")) {
+              const onState = () => {
+                if (!receivedFirstState && (pc.iceConnectionState === "failed" || pc.iceConnectionState === "disconnected" || pc.connectionState === "failed" || pc.connectionState === "disconnected")) {
                   startGuestRelayFallback();
                 }
-              });
+              };
+              pc.addEventListener("iceconnectionstatechange", onState);
+              pc.addEventListener("connectionstatechange", onState);
             }
           } catch (_) {}
         }, 50);
@@ -2683,8 +3046,12 @@
         });
 
         conn.on("close", () => {
+          if (!receivedFirstState) {
+            if (webrtcCandidate === conn) webrtcCandidate = null;
+            startGuestRelayFallback();
+            return;
+          }
           if (hostConn !== conn) return;
-          if (!receivedFirstState) { startGuestRelayFallback(); return; }
           if (!isIntentionalLeave) {
             if (joinBtn) { joinBtn.disabled = false; joinBtn.textContent = "Entra"; }
             retryBtn.classList.remove("hidden");
@@ -2693,7 +3060,11 @@
         });
 
         conn.on("error", () => {
-          if (!receivedFirstState) { startGuestRelayFallback(); return; }
+          if (!receivedFirstState) {
+            if (webrtcCandidate === conn) webrtcCandidate = null;
+            startGuestRelayFallback();
+            return;
+          }
           if (hostConn !== conn) return;
           if (!isIntentionalLeave) {
             if (joinBtn) { joinBtn.disabled = false; joinBtn.textContent = "Entra"; }
